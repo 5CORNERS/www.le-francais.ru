@@ -709,3 +709,80 @@ class ConvertTranscriptCommandTestCase(TestCase):
         with self.assertRaises(CommandError):
             call_command('convert_transcript', '99', docx_dir=self.docx_dir, output_dir=self.output_dir,
                          stdout=io.StringIO())
+
+
+class AdvertHeadTestCase(TestCase):
+    def test_advert_head_collects_headers_for_page_with_sidebar_having_lesson_page_type(self):
+        from types import SimpleNamespace
+        from home.templatetags.site_tags import advert_head
+
+        page = SimpleNamespace(
+            page_type='lesson_a1',
+            body=[
+                SimpleNamespace(
+                    block_type='advertisement',
+                    value={
+                        'advertisement': SimpleNamespace(header='<script>defineSlot("ina_01")</script>'),
+                        'disable': False,
+                    },
+                ),
+                SimpleNamespace(block_type='paragraph', value='<p>text</p>'),
+            ],
+        )
+
+        result = advert_head({}, page)
+        self.assertEqual(result['block_list'], ['<script>defineSlot("ina_01")</script>'])
+
+    def test_advert_head_collects_headers_for_podcast_page_and_handles_missing_body(self):
+        from types import SimpleNamespace
+        from home.templatetags.site_tags import advert_head
+
+        podcast_page = SimpleNamespace(
+            page_type='podcast_page',
+            body=[
+                SimpleNamespace(
+                    block_type='advertisement',
+                    value={
+                        'advertisement': SimpleNamespace(header='<script>defineSlot("pod_01")</script>'),
+                        'disable': False,
+                    },
+                ),
+            ],
+        )
+        self.assertEqual(advert_head({}, podcast_page)['block_list'], ['<script>defineSlot("pod_01")</script>'])
+        self.assertEqual(advert_head({}, SimpleNamespace(page_type='none', body=None))['block_list'], [])
+        self.assertEqual(advert_head({}, None)['block_list'], [])
+
+    def test_advert_head_preserves_lesson_page_paid_suppression(self):
+        from home.models import LessonPage
+        from home.templatetags.site_tags import advert_head
+
+        lesson_page = LessonPage(page_type='lesson_a1')
+        result = advert_head({'lesson_was_payed_by_user': True}, lesson_page)
+        self.assertEqual(result['block_list'], [])
+
+    def test_include_advertisements_template_renders_valid_div_tag(self):
+        from types import SimpleNamespace
+        from django.template.loader import render_to_string
+
+        rendered = render_to_string(
+            'tags/include_advertisements.html',
+            {
+                'hide': False,
+                'gpt_disabled': False,
+                'id': 'ABCDE',
+                'is_sidebar': True,
+                'ads': [
+                    SimpleNamespace(
+                        placement='sidebar',
+                        adunit_code='lf_fr_lsa1_rsb_01',
+                        adunit_sizes='[[300,250]]',
+                        size_mapping=None,
+                    )
+                ],
+                'ids': ['ABCDE-0'],
+                'mappings': [],
+            },
+        )
+        self.assertIn("class='__sidebar'></div>", rendered)
+        self.assertNotIn("class='__sidebar'</div>", rendered)

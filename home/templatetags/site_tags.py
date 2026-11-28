@@ -248,7 +248,7 @@ def advert_head(context, page):
                 if block.block_type == 'advertisement':
                     block_list.append(block.value['advertisement'].header)
 
-    elif page.page_type == 'page_with_sidebar' or page.page_type == 'article_page':
+    elif getattr(page, 'body', None):
         block_list = search_advertisement_heads([page.body], block_list)
 
     return dict(block_list=block_list)
@@ -257,7 +257,7 @@ def advert_head(context, page):
 def search_advertisement_heads(page_elements: list, list):
     for element in page_elements:
         for block in element:
-            if block.block_type == 'advertisement':
+            if block.block_type == 'advertisement' and block.value['advertisement']:
                 list.append(block.value['advertisement'].header)
     return list
 
