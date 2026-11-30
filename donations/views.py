@@ -73,13 +73,13 @@ class SubmitDonation(View):
         tinkoff_api.init(payment).save()
 
         if payment.can_redirect():
+            host = request.get_host()
             BackUrls.objects.create(
                 payment=payment,
-                success=request.scheme + "://" + request.META[
-                    'HTTP_HOST'] + request.POST.get('success_url',
-                                                    '/?modal_open=success-donation-modal&payment_success=true'),
-                fail=request.scheme + "://" + request.META[
-                    'HTTP_HOST'] +
+                success=request.scheme + "://" + host + request.POST.get(
+                    'success_url',
+                    '/?modal_open=success-donation-modal&payment_success=true'),
+                fail=request.scheme + "://" + host +
                      request.POST.get('fail_url', '/?modal_open=fail-payment-modal&payment_fail=true')
             )
             Donation.objects.create(

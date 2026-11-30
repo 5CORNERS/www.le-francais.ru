@@ -484,12 +484,11 @@ class TinkoffPayments(View):
                 ITEMS[item_id]['order_type_id']) + '{0:06d}'.format(payment.id)
 
             if "success_url" in request.POST and "fail_url" in request.POST:
+                host = request.get_host()
                 BackUrls.objects.create(
                     payment=payment,
-                    success=request.scheme + "://" + request.META[
-                        'HTTP_HOST'] + request.POST['success_url'],
-                    fail=request.scheme + "://" + request.META['HTTP_HOST'] +
-                         request.POST['fail_url']
+                    success=request.scheme + "://" + host + request.POST['success_url'],
+                    fail=request.scheme + "://" + host + request.POST['fail_url']
                 )
 
             tinkoff_api = MerchantAPI()
@@ -559,11 +558,10 @@ class PaymentsView(View):
                                              cups_amount=int(
                                                  request.POST['cup_amount']))
             if "success_url" in request.POST and "fail_url" in request.POST:
+                host = request.get_host()
                 params = payment.get_params(
-                    success_url=request.scheme + "://" + request.META[
-                        'HTTP_HOST'] + request.POST['success_url'],
-                    fail_url=request.scheme + "://" + request.META[
-                        'HTTP_HOST'] + request.POST['fail_url'])
+                    success_url=request.scheme + "://" + host + request.POST['success_url'],
+                    fail_url=request.scheme + "://" + host + request.POST['fail_url'])
             else:
                 params = payment.get_params()
             return JsonResponse(params, safe=True)
