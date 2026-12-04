@@ -230,7 +230,8 @@ from rest_framework.exceptions import AuthenticationFailed
 from unittest.mock import MagicMock, mock_open, patch
 
 from le_francais.context_processors import courses_base_url
-from le_francais.courses_client import get_signed_token
+from le_francais.courses_client import get_courses_packets, get_signed_token
+from le_francais.domains import set_current_tld
 from le_francais.permsissions import IsValidCourses
 from le_francais_dictionary.utils import login_from_courses_token
 
@@ -283,6 +284,7 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
 
         bad_iss_tok = jwt.encode(
             {
+                'user_id': 42,
                 'iss': 'evil.example.com',
                 'aud': 'www.le-francais.online',
                 'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5),
@@ -294,6 +296,19 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
         with patch('builtins.open', mock_open(read_data=self.pub_pem)):
             with self.assertRaises(AuthenticationFailed):
                 perm.has_permission(req_bad, None)
+
+        missing_iss_tok = jwt.encode(
+            {
+                'aud': 'www.le-francais.online',
+                'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5),
+            },
+            self.priv_pem,
+            algorithm='RS256',
+        )
+        req_missing_iss = self.rf.get('/api/auth/session/1/', HTTP_AUTHORIZATION='Bearer ' + missing_iss_tok)
+        with patch('builtins.open', mock_open(read_data=self.pub_pem)):
+            with self.assertRaises(AuthenticationFailed):
+                perm.has_permission(req_missing_iss, None)
 
         embed_tok = jwt.encode(
             {
@@ -308,11 +323,15 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
         req_embed = self.rf.get('/dictionary/?token=' + embed_tok, HTTP_HOST='www.le-francais.online')
         fake_user = MagicMock(pk=42, is_authenticated=True)
         with patch('le_francais_dictionary.utils._courses_public_key', self.pub_pem), \
-                patch('custom_user.models.User.objects.get', return_value=fake_user), \
+                patch('custom_user.models.User.objects.get', return_value=fake_user) as mock_user_get, \
                 patch('django.contrib.auth.login'):
             self.assertEqual(login_from_courses_token(req_embed), fake_user)
+            mock_user_get.assert_called_once_with(pk=42, is_active=True)
+
+            mock_user_get.reset_mock()
             req_embed_bad = self.rf.get('/dictionary/?token=' + bad_iss_tok, HTTP_HOST='www.le-francais.online')
             self.assertIsNone(login_from_courses_token(req_embed_bad))
+            mock_user_get.assert_not_called()
 
         with patch('builtins.open', mock_open(read_data=self.priv_pem)):
             out_tok = get_signed_token('courses.le-francais.online', tld='online')
@@ -324,6 +343,57 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
             audience='courses.le-francais.online',
         )
         self.assertEqual(decoded['iss'], 'www.le-francais.online')
+
+    def test_courses_client_thread_local_tld_and_get_courses_packets(self):
+        set_current_tld('online')
+        try:
+            with patch('builtins.open', mock_open(read_data=self.priv_pem)):
+                tl_tok = get_signed_token('courses.le-francais.online')
+            tl_decoded = jwt.decode(
+                tl_tok,
+                self.pub_pem,
+                algorithms=['RS256'],
+                issuer='www.le-francais.online',
+                audience='courses.le-francais.online',
+            )
+            self.assertEqual(tl_decoded['iss'], 'www.le-francais.online')
+            self.assertEqual(tl_decoded['aud'], 'courses.le-francais.online')
+
+            mock_resp = MagicMock()
+            mock_resp.ok = True
+            mock_resp.json.return_value = {'success': True, 'packets': [101, 202]}
+            with patch('builtins.open', mock_open(read_data=self.priv_pem)), \
+                    patch('le_francais.courses_client.requests.get', return_value=mock_resp) as mock_get:
+                packets = get_courses_packets(7, 'courses.le-francais.ru')
+            self.assertEqual(packets, [101, 202])
+            mock_get.assert_called_once()
+            called_url = mock_get.call_args[0][0]
+            called_headers = mock_get.call_args[1]['headers']
+            self.assertEqual(called_url, 'https://courses.le-francais.online/flashcards/api/7/packets/')
+            self.assertTrue(called_headers['Authorization'].startswith('Bearer '))
+            bearer_tok = called_headers['Authorization'].split(' ', 1)[1]
+            pkt_decoded = jwt.decode(
+                bearer_tok,
+                self.pub_pem,
+                algorithms=['RS256'],
+                issuer='www.le-francais.online',
+                audience='courses.le-francais.online',
+            )
+            self.assertEqual(pkt_decoded['iss'], 'www.le-francais.online')
+            self.assertEqual(pkt_decoded['aud'], 'courses.le-francais.online')
+        finally:
+            set_current_tld('ru')
+
+        with patch('builtins.open', mock_open(read_data=self.priv_pem)):
+            ru_tok = get_signed_token('courses.le-francais.ru')
+        ru_decoded = jwt.decode(
+            ru_tok,
+            self.pub_pem,
+            algorithms=['RS256'],
+            issuer='www.le-francais.ru',
+            audience='courses.le-francais.ru',
+        )
+        self.assertEqual(ru_decoded['iss'], 'www.le-francais.ru')
 
     def test_silent_logout_learning_apps_and_lessons_js_support_online(self):
         logout_html = render_to_string(
