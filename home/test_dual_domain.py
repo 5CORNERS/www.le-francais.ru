@@ -220,3 +220,128 @@ class DualDomainSeoAndAdsTests(SimpleTestCase):
             topic_tpl = f.read()
         self.assertNotIn('href="https://www.le-francais.ru{{', topic_tpl)
         self.assertIn('https://{{ request.get_host }}{{ topic.get_absolute_url }}', topic_tpl)
+
+
+import datetime
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from rest_framework.exceptions import AuthenticationFailed
+from unittest.mock import MagicMock, mock_open, patch
+
+from le_francais.context_processors import courses_base_url
+from le_francais.courses_client import get_signed_token
+from le_francais.permsissions import IsValidCourses
+from le_francais_dictionary.utils import login_from_courses_token
+
+
+class DualDomainSsoAndFrontendTests(SimpleTestCase):
+    def setUp(self):
+        self.rf = RequestFactory()
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.priv_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode('utf-8')
+        self.pub_pem = key.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode('utf-8')
+
+    @override_settings(DEBUG=False)
+    def test_courses_base_url_context_processor_follows_request_tld(self):
+        req_online = self.rf.get('/', HTTP_HOST='www.le-francais.online')
+        req_ru = self.rf.get('/', HTTP_HOST='www.le-francais.ru')
+        self.assertEqual(
+            courses_base_url(req_online),
+            {'COURSES_BASE_URL': 'https://courses.le-francais.online'},
+        )
+        self.assertEqual(
+            courses_base_url(req_ru),
+            {'COURSES_BASE_URL': 'https://courses.le-francais.ru'},
+        )
+
+    def test_is_valid_courses_accepts_both_ru_and_online_jwt_claims(self):
+        perm = IsValidCourses()
+        for iss, aud in [
+            ('courses.le-francais.ru', 'www.le-francais.ru'),
+            ('courses.le-francais.online', 'www.le-francais.online'),
+        ]:
+            tok = jwt.encode(
+                {
+                    'iss': iss,
+                    'aud': aud,
+                    'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5),
+                },
+                self.priv_pem,
+                algorithm='RS256',
+            )
+            req = self.rf.get('/api/auth/session/1/', HTTP_AUTHORIZATION='Bearer ' + tok)
+            with patch('builtins.open', mock_open(read_data=self.pub_pem)):
+                self.assertTrue(perm.has_permission(req, None))
+
+        bad_iss_tok = jwt.encode(
+            {
+                'iss': 'evil.example.com',
+                'aud': 'www.le-francais.online',
+                'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5),
+            },
+            self.priv_pem,
+            algorithm='RS256',
+        )
+        req_bad = self.rf.get('/api/auth/session/1/', HTTP_AUTHORIZATION='Bearer ' + bad_iss_tok)
+        with patch('builtins.open', mock_open(read_data=self.pub_pem)):
+            with self.assertRaises(AuthenticationFailed):
+                perm.has_permission(req_bad, None)
+
+        embed_tok = jwt.encode(
+            {
+                'user_id': 42,
+                'iss': 'courses.le-francais.online',
+                'aud': 'www.le-francais.online',
+                'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5),
+            },
+            self.priv_pem,
+            algorithm='RS256',
+        )
+        req_embed = self.rf.get('/dictionary/?token=' + embed_tok, HTTP_HOST='www.le-francais.online')
+        fake_user = MagicMock(pk=42, is_authenticated=True)
+        with patch('le_francais_dictionary.utils._courses_public_key', self.pub_pem), \
+                patch('custom_user.models.User.objects.get', return_value=fake_user), \
+                patch('django.contrib.auth.login'):
+            self.assertEqual(login_from_courses_token(req_embed), fake_user)
+            req_embed_bad = self.rf.get('/dictionary/?token=' + bad_iss_tok, HTTP_HOST='www.le-francais.online')
+            self.assertIsNone(login_from_courses_token(req_embed_bad))
+
+        with patch('builtins.open', mock_open(read_data=self.priv_pem)):
+            out_tok = get_signed_token('courses.le-francais.online', tld='online')
+        decoded = jwt.decode(
+            out_tok,
+            self.pub_pem,
+            algorithms=['RS256'],
+            issuer='www.le-francais.online',
+            audience='courses.le-francais.online',
+        )
+        self.assertEqual(decoded['iss'], 'www.le-francais.online')
+
+    def test_silent_logout_learning_apps_and_lessons_js_support_online(self):
+        logout_html = render_to_string(
+            'account/silent_logout.html',
+            {'COURSES_BASE_URL': 'https://courses.le-francais.online'},
+        )
+        self.assertIn("postMessage('logged_out', 'https://courses.le-francais.online')", logout_html)
+
+        logout_default_html = render_to_string('account/silent_logout.html', {})
+        self.assertIn("postMessage('logged_out', 'https://courses.le-francais.ru')", logout_default_html)
+
+        with open('home/templates/blocks/learning_apps_block.html', encoding='utf-8') as f:
+            la_tpl = f.read()
+        self.assertIn('files.le-francais.online', la_tpl)
+
+        with open('home/static/js/lessons.js', encoding='utf-8') as f:
+            lessons_js = f.read()
+        with open('home/static/js/lessons.min.js', encoding='utf-8') as f:
+            lessons_min = f.read()
+        self.assertIn('files.le-francais.online', lessons_js)
+        self.assertIn('files.le-francais.online', lessons_min)

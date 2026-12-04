@@ -6,24 +6,31 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-def get_signed_token(aud:str):
+def get_signed_token(aud, tld=None):
+    from le_francais.domains import get_portal_domain, get_request_tld
+    active_tld = tld or get_request_tld()
     with open('le_francais.pem', 'r') as key_file:
         private_key = key_file.read()
     payload = {
-        'iss': 'www.le-francais.ru',
+        'iss': get_portal_domain(active_tld),
         'aud': aud,
         'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5)
     }
     token = jwt.encode(payload, private_key, algorithm='RS256')
     return token
 
-def get_courses_packets(user_id, cross_site_name):
+
+def get_courses_packets(user_id, cross_site_name, tld=None):
+    from le_francais.domains import get_courses_domain, get_request_tld
     if not user_id or not cross_site_name:
         return []
     try:
-        token = get_signed_token(cross_site_name)
-        headers = {'Authorization': f'Bearer {token}'}
-        url = f'{settings.COURSES_BASE_URL}{settings.COURSES_FETCH_PACKETS_PATH.format(user_id)}'
+        active_tld = tld or get_request_tld()
+        effective_aud = get_courses_domain(active_tld) if active_tld == 'online' else cross_site_name
+        base_url = 'https://' + get_courses_domain(active_tld) if active_tld == 'online' else settings.COURSES_BASE_URL
+        token = get_signed_token(effective_aud, tld=active_tld)
+        headers = {'Authorization': 'Bearer {}'.format(token)}
+        url = '{}{}'.format(base_url, settings.COURSES_FETCH_PACKETS_PATH.format(user_id))
         response = requests.get(url, headers=headers, timeout=5)
         if not response.ok:
             logger.warning(f"Failed to fetch courses packets for user {user_id}: HTTP {response.status_code}")

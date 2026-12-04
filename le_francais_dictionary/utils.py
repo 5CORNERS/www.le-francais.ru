@@ -139,9 +139,10 @@ def login_from_courses_token(request):
             token,
             public_key,
             algorithms=['RS256'],
-            issuer='courses.le-francais.ru',
-            audience='www.le-francais.ru'
+            audience=['www.le-francais.ru', 'www.le-francais.online'],
         )
+        if payload.get('iss') not in ('courses.le-francais.ru', 'courses.le-francais.online'):
+            raise jwt.InvalidIssuerError('Invalid issuer')
         user_id = payload.get('user_id')
         if not user_id:
             return None

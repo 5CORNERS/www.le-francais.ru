@@ -117,7 +117,10 @@ $(document).ready(function () {
         function playActivateSound() {
             let index = Math.floor(Math.random() * 1000) % 4;
             console.log(index);
-            let src = ('https://files.le-francais.ru/sound/' + activateSounds[index]);
+            let filesHost = (window.location.hostname === 'le-francais.online' || window.location.hostname.endsWith('.le-francais.online'))
+                ? 'https://files.le-francais.online'
+                : 'https://files.le-francais.ru';
+            let src = (filesHost + '/sound/' + activateSounds[index]);
             let audio = $('<audio class="sound-player" autoplay="autoplay" style="display:none;">'
                 + '<source src="' + src + '" />'
                 + '<embed src="' + src + '" hidden="true" autostart="true" loop="false"/>'

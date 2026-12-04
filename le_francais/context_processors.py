@@ -25,14 +25,10 @@ def gpt_disabled(request):
     }
 
 def courses_base_url(request):
-    if settings.DEBUG:
-        return {
-            'COURSES_BASE_URL': 'http://localhost:8081'
-        }
-    else:
-        return {
-            'COURSES_BASE_URL': 'https://courses.le-francais.ru'
-        }
+    from le_francais.domains import get_courses_base_url
+    return {
+        'COURSES_BASE_URL': get_courses_base_url(request)
+    }
 
 def forum_editor_legacy(request):
     return {

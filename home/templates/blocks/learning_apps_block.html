@@ -1,7 +1,7 @@
 <h4 style="text-align: center; margin: 0.5rem 0 0;"><strong>{% if self.show_lesson_number %}{{ page.lesson_number }}.{{ self.number }}{% else %}{{ self.number }}.{% endif %} {{ self.title }}</strong></h4>
 
 <iframe
-  src="https://files.le-francais.ru/learning-apps/{{ self.app_id }}/"
+  src="https://{% if request.is_online_domain %}files.le-francais.online{% else %}files.le-francais.ru{% endif %}/learning-apps/{{ self.app_id }}/"
   class="learning-apps-iframe"
   data-app-id="{{ self.app_id }}"
   title="{{ self.title|default:'Interactive exercise' }}"
@@ -13,7 +13,9 @@
 if (!window._leFrancaisLaResizeInitialized) {
   window._leFrancaisLaResizeInitialized = true;
 
-  const ALLOWED_ORIGIN = 'https://files.le-francais.ru';
+  const ALLOWED_ORIGIN = (window.location.hostname === 'le-francais.online' || window.location.hostname.endsWith('.le-francais.online'))
+    ? 'https://files.le-francais.online'
+    : 'https://files.le-francais.ru';
   const IFRAME_SELECTOR = 'iframe.learning-apps-iframe, iframe[src*="learning-apps"]';
 
   window.addEventListener('message', (e) => {

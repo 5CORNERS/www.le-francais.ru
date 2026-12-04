@@ -19,9 +19,10 @@ class IsValidCourses(permissions.BasePermission):
                 token,
                 public_key,
                 algorithms=['RS256'],
-                issuer='courses.le-francais.ru',
-                audience='www.le-francais.ru'
+                audience=['www.le-francais.ru', 'www.le-francais.online'],
             )
+            if payload.get('iss') not in ('courses.le-francais.ru', 'courses.le-francais.online'):
+                raise jwt.InvalidIssuerError('Invalid issuer')
             request.service_payload = payload
             return True
 
