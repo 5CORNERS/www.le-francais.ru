@@ -131,6 +131,7 @@ MIDDLEWARE = [
     'htmlmin.middleware.HtmlMinifyMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'le_francais.middleware.EnforceCustomDomainMiddleware',
+    'le_francais.middleware.DualDomainMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     # 'django.contrib.sessions.middleware.SessionMiddleware',
     # 'le_francais.middleware.SessionHeaderMiddleware',
@@ -170,6 +171,7 @@ SESSION_ENGINE = 'user_sessions.backends.db'
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_AGE = 2678400
 SESSION_COOKIE_DOMAIN = '.le-francais.ru'
+CSRF_TRUSTED_ORIGINS = ['.le-francais.ru', '.le-francais.online']
 
 
 ROOT_URLCONF = 'le_francais.urls'
@@ -525,7 +527,10 @@ SOCIAL_AUTH_ODNOKLASSNIKI_OAUTH2_PUBLIC_NAME = os.environ.get('SOCIAL_AUTH_ODNOK
 SOCIAL_AUTH_ALLOWED_REDIRECT_HOSTS = [
     'www.le-francais.ru',
     'courses.le-francais.ru',
-    'chat.le-francais.ru'
+    'chat.le-francais.ru',
+    'www.le-francais.online',
+    'courses.le-francais.online',
+    'chat.le-francais.online',
 ]
 
 COMMENTS_APP = 'django_comments_xtd'
@@ -651,7 +656,9 @@ RECAPTCHA_SCORE_THRESHOLD = 0.5
 # Corse Headers settings
 
 # CORS_ORIGIN_ALLOW_ALL = os.getenv('CORS_ORIGIN_ALLOW_ALL', 'False') == 'True'
-CORS_ORIGIN_REGEX_WHITELIST = [r'^(https?:\/\/)?((([a-zA-Z0-9-]+\.)?le-francais\.ru)|(localhost))(:\d{1,5})?$']
+CORS_ORIGIN_REGEX_WHITELIST = [
+    r'^(https?:\/\/)?((([a-zA-Z0-9-]+\.)?le-francais\.(ru|online))|(localhost))(:\d{1,5})?$',
+]
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
@@ -660,6 +667,7 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
 
 CORS_ALLOWED_ORIGINS = [
     "https://courses.le-francais.ru",
+    "https://courses.le-francais.online",
 ]
 
 NOTIFICATIONS_AUTO_CHECK_NEW = os.getenv('NOTIFICATIONS_AUTO_CHECK_NEW', '1') == '1'

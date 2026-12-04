@@ -19,7 +19,9 @@ WHITENOISE_ADD_HEADERS_FUNCTION = add_header_service_worker_allowed
 ALLOWED_HOSTS = [
     'hidden-refuge-27954.onrender.com',
     'www.le-francais.ru',
-    # os.environ.get('HEROKU_APP_NAME', 'none')+'.herokuapp.com'
+    'le-francais.ru',
+    'www.le-francais.online',
+    'le-francais.online',
 ]
 
 USE_X_FORWARDED_HOST = True

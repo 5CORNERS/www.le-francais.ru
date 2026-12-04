@@ -94,11 +94,9 @@ def is_gpt_disabled(request):
     return False
 
 
-def files_le_francais_url(path=''):
-	if FILES_LE_FRANCAIS_HTTPS:
-		return f'https://{FILES_LE_FRANCAIS_SITENAME}{path}'
-	else:
-		return f'http://{FILES_LE_FRANCAIS_SITENAME}{path}'
+def files_le_francais_url(path='', request=None):
+    from le_francais.domains import get_files_base_url
+    return '{}{}'.format(get_files_base_url(request), path)
 
 
 def get_signature(params, secret_key=settings.WALLET_ONE_SECRET_KEY):

@@ -148,6 +148,47 @@ class GeoIpSessionMiddleware(MiddlewareMixin):
             request.session['geoip'] = geoip_dict
 
 
+class DualDomainMiddleware:
+    REWRITABLE_CONTENT_TYPES = ('text/html', 'application/json')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from le_francais.domains import get_request_tld, rewrite_ru_urls_for_online, set_current_tld
+
+        request.active_tld = get_request_tld(request)
+        request.is_online_domain = (request.active_tld == 'online')
+        set_current_tld(request.active_tld)
+        try:
+            response = self.get_response(request)
+        finally:
+            set_current_tld('ru')
+        if not request.is_online_domain:
+            return response
+
+        for morsel in response.cookies.values():
+            if morsel.get('domain') in ('.le-francais.ru', 'le-francais.ru'):
+                morsel['domain'] = '.le-francais.online'
+
+        if getattr(response, 'streaming', False):
+            return response
+
+        content_type = response.get('Content-Type', '').lower()
+        if any(ct in content_type for ct in self.REWRITABLE_CONTENT_TYPES) and response.content:
+            try:
+                decoded = response.content.decode(response.charset or 'utf-8')
+            except UnicodeDecodeError:
+                return response
+            rewritten = rewrite_ru_urls_for_online(decoded)
+            if rewritten != decoded:
+                response.content = rewritten.encode(response.charset or 'utf-8')
+                if response.has_header('Content-Length'):
+                    response['Content-Length'] = str(len(response.content))
+
+        return response
+
+
 class FrameMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -156,16 +197,19 @@ class FrameMiddleware:
         response = self.get_response(request)
         if settings.DEBUG:
             response['Content-Security-Policy'] = "frame-ancestors 'self' http://localhost:8081"
+        elif getattr(request, 'is_online_domain', False):
+            response['Content-Security-Policy'] = "frame-ancestors 'self' https://courses.le-francais.online"
         else:
             response['Content-Security-Policy'] = "frame-ancestors 'self' https://courses.le-francais.ru"
         return response
+
 
 class EnforceCustomDomainMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if 'onrender.com' in request.get_host():
-            new_url = f"https://www.le-francais.ru{request.get_full_path()}"
+        if 'onrender.com' in request.get_host().lower():
+            new_url = "https://www.le-francais.ru{}".format(request.get_full_path())
             return HttpResponsePermanentRedirect(new_url)
         return self.get_response(request)
