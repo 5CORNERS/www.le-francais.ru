@@ -37,7 +37,11 @@
     {% else %}
         <!-- AdFinity Script -->
         {% block adfinity %}
-            <script src="https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js" charset="utf-8" async></script>
+            {% if request.is_online_domain %}
+                <script src="https://cdn.adfinity.pro/code/2789/adfinity.js" async></script>
+            {% else %}
+                <script src="https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js" charset="utf-8" async></script>
+            {% endif %}
         {% endblock %}
     {% endif %}
 {% endif %}
@@ -74,10 +78,7 @@
 		<link rel="stylesheet" type="text/css" href="{% static 'css/forum.min.css' %}">
 	{% endblock %}
 	{% get_full_path as full_path %}
-	{% block canonical %}
-		<link rel="canonical"
-		      href="
-				      {% split_canonical full_path %}{% comment %}https://www.le-francais.ru{{ self.url_path | slice:"5:" }}{% endcomment %}"/>{% endblock %}
+	{% block canonical %}<link rel="canonical" href="{% split_canonical full_path %}"/>{% endblock %}
 	{% block extra_css %}
 		{# Override this in templates to add extra stylesheets #}
 	{% endblock %}

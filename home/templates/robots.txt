@@ -13,6 +13,6 @@ Disallow: /conjugaison/verbs_autocomplete/
 Disallow: /home/lesson-transcript-prototype/
 Disallow: /static/components/
 
-Host: https://www.le-francais.ru
+Host: https://{{ request.get_host }}
 
-sitemap: https://www.le-francais.ru/sitemap.xml
+sitemap: https://{{ request.get_host }}/sitemap.xml

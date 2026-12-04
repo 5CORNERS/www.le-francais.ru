@@ -166,3 +166,57 @@ class DualDomainCoreTests(SimpleTestCase):
         adapter = AccountAdapter()
         self.assertTrue(adapter.is_safe_url('https://courses.le-francais.online/dashboard/'))
         self.assertTrue(adapter.is_safe_url('https://www.le-francais.online/'))
+
+
+from django.template.loader import render_to_string
+from django.template.response import TemplateResponse
+from le_francais.sitemaps import _finalize_sitemap_response
+
+
+class DualDomainSeoAndAdsTests(SimpleTestCase):
+    def setUp(self):
+        self.rf = RequestFactory()
+
+    def test_robots_txt_uses_request_host(self):
+        req_online = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.online', secure=True)
+        txt_online = render_to_string('robots.txt', {'request': req_online})
+        self.assertIn('Host: https://www.le-francais.online', txt_online)
+        self.assertIn('sitemap: https://www.le-francais.online/sitemap.xml', txt_online)
+        self.assertNotIn('le-francais.ru', txt_online)
+
+        req_ru = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.ru', secure=True)
+        txt_ru = render_to_string('robots.txt', {'request': req_ru})
+        self.assertIn('Host: https://www.le-francais.ru', txt_ru)
+        self.assertIn('sitemap: https://www.le-francais.ru/sitemap.xml', txt_ru)
+
+    def test_sitemap_response_helper_rewrites_online_xml_without_touching_ru(self):
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<urlset><url><loc>http://www.le-francais.ru/conjugaison/avoir/</loc></url>'
+            '<url><loc>https://www.le-francais.ru/grammaire/articles/</loc></url></urlset>'
+        )
+        req_online = self.rf.get('/sitemap-wagtail.xml', HTTP_HOST='www.le-francais.online', secure=True)
+        resp_online = _finalize_sitemap_response(req_online, HttpResponse(xml, content_type='application/xml'))
+        body_online = resp_online.content.decode('utf-8')
+        self.assertIn('<loc>https://www.le-francais.online/conjugaison/avoir/</loc>', body_online)
+        self.assertIn('<loc>https://www.le-francais.online/grammaire/articles/</loc>', body_online)
+        self.assertNotIn('le-francais.ru', body_online)
+
+        req_ru = self.rf.get('/sitemap-wagtail.xml', HTTP_HOST='www.le-francais.ru', secure=True)
+        resp_ru = _finalize_sitemap_response(req_ru, HttpResponse(xml, content_type='application/xml'))
+        self.assertIn('https://www.le-francais.ru/grammaire/articles/', resp_ru.content.decode('utf-8'))
+
+    def test_adfinity_tag_switches_to_2789_on_online(self):
+        with open('home/templates/base.html', encoding='utf-8') as f:
+            base_tpl = f.read()
+        with open('home/templates/forum.html', encoding='utf-8') as f:
+            forum_tpl = f.read()
+        self.assertIn('https://cdn.adfinity.pro/code/2789/adfinity.js', base_tpl)
+        self.assertIn('https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js', base_tpl)
+        self.assertIn('https://cdn.adfinity.pro/code/2789/adfinity.js', forum_tpl)
+        self.assertIn('https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js', forum_tpl)
+
+        with open('home/templates/pybb/topic.html', encoding='utf-8') as f:
+            topic_tpl = f.read()
+        self.assertNotIn('href="https://www.le-francais.ru{{', topic_tpl)
+        self.assertIn('https://{{ request.get_host }}{{ topic.get_absolute_url }}', topic_tpl)

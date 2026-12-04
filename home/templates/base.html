@@ -38,7 +38,11 @@
     {% else %}
         <!-- AdFinity Script -->
         {% block adfinity %}
-            <script src="https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js" charset="utf-8" async></script>
+            {% if request.is_online_domain %}
+                <script src="https://cdn.adfinity.pro/code/2789/adfinity.js" async></script>
+            {% else %}
+                <script src="https://cdn.adfinity.pro/code/le-francais.ru/adfinity.js" charset="utf-8" async></script>
+            {% endif %}
         {% endblock %}
     {% endif %}
 {% endif %}

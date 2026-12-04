@@ -32,6 +32,7 @@ from tinkoff_merchant.urls import urlpatterns as tinkoff_urls
 from le_francais_dictionary.urls import urlpatterns as dictionary_urls
 from mass_mailer.urls import urlpatterns as mass_mailer_urls
 from django.contrib.sitemaps import views as sitemaps_views
+from le_francais import sitemaps as lf_sitemaps
 
 extra = getattr(settings, setting_name('TRAILING_SLASH'), True) and '/' or ''
 
@@ -46,14 +47,12 @@ urlpatterns = [
     url(r'^robots\.txt$', TemplateView.as_view(template_name='robots.txt', content_type='text/plain')),
     url(r'^ads\.txt$', TemplateView.as_view(template_name='ads.txt', content_type='text/plain')),
 
-    url(r'^sitemap\.xml$', sitemaps_views.index, {'sitemaps': sitemaps}),
-    url(r'^sitemap-(?P<section>.+)\.xml$', sitemaps_views.sitemap,
+    url(r'^sitemap\.xml$', lf_sitemaps.sitemap_index_view, {'sitemaps': sitemaps}),
+    url(r'^sitemap-(?P<section>.+)\.xml$', lf_sitemaps.sitemap_section_view,
         {'sitemaps': sitemaps},
         name='django.contrib.sitemaps.views.sitemap'),
 
-    url('^update_sitemap\.xml$',
-        TemplateView.as_view(template_name='static_sitemap.xml',
-                             content_type='application/xml')),
+    url(r'^update_sitemap\.xml$', lf_sitemaps.static_sitemap_view),
 
     url(r'^dictionary/', include(dictionary_urls, namespace='dictionary')),
 
