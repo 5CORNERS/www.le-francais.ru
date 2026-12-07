@@ -3,7 +3,7 @@
 <body>
     <script>
         // Notify the parent window (courses site) that logout is complete
-        window.parent.postMessage('logged_out', '{{ COURSES_BASE_URL|default:"https://courses.le-francais.ru" }}');
+        window.parent.postMessage('logged_out', '{{ COURSES_BASE_URL|default:"https://courses.le-francais.online" }}');
     </script>
 </body>
 </html>

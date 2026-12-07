@@ -25,92 +25,16 @@
             Яндекс
         </a>
     </div>
-    {% if request.session.geoip.country_code != 'RU' or force_render %}
     <div class="col-xl-4 col-md-6 google-oauth-btn">
         <a class="btn btn-google btn-block" href="{% url "social:begin" "google-oauth2" %}{% if request.GET.next %}?next={{ request.GET.next }}{% elif next %}?next={{ next }}{% endif %}"
            style="margin-bottom:10px">
             Google
         </a>
     </div>
-    {% endif %}
-    {% if request.session.geoip.country_code != 'RU' or force_render %}
     <div class="col-xl-4 col-md-6 facebook-oauth-btn">
         <a class="btn btn-facebook btn-block" style="margin-bottom:10px"
            href="{% url "social:begin" "facebook" %}{% if request.GET.next %}?next={{ request.GET.next }}{% elif next %}?next={{ next }}{% endif %}">
             Facebook
         </a>
     </div>
-    {% endif %}
 </div>
-
-{% if request.session.geoip.country_code == 'RU' and not force_render %}
-<div class="scroll-arrow d-md-none text-center" style="margin-top: 15px; margin-bottom: 10px;">
-    <div class="bounce-arrow" style="display: inline-block; font-size: 24px; color: #000; animation: bounce 2s infinite;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <polyline points="19 12 12 19 5 12"></polyline>
-        </svg>
-    </div>
-</div>
-
-<style>
-@keyframes bounce {
-  0%, 20%, 50%, 80%, 100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-8px);
-  }
-  60% {
-    transform: translateY(-4px);
-  }
-}
-</style>
-
-<script>
-  (function() {
-    var loaded = false;
-    function initScrollSync() {
-      if (loaded) return;
-      loaded = true;
-      
-      window.removeEventListener('mousemove', initScrollSync);
-      window.removeEventListener('scroll', initScrollSync);
-      window.removeEventListener('keydown', initScrollSync);
-      window.removeEventListener('touchstart', initScrollSync);
-      
-      var scrollArrows = document.querySelectorAll(atob('LnNjcm9sbC1hcnJvdw=='));
-      scrollArrows.forEach(function(arrow) {
-        arrow.style.display = 'none';
-      });
-      
-      var nextParam = "{% if request.GET.next %}{{ request.GET.next }}{% elif next %}{{ next }}{% endif %}";
-      // Request alternate options using generic query path
-      var url = atob('L2FjY291bnRzL2xvZ2luL2NvbmZpZy8=');
-      if (nextParam) {
-        url += atob('P25leHQ9') + encodeURIComponent(nextParam);
-      }
-      
-      fetch(url)
-        .then(function(response) { return response.text(); })
-        .then(function(html) {
-          var parser = new DOMParser();
-          var doc = parser.parseFromString(html, 'text/html');
-          var newRow = doc.querySelector(atob('Lm9hdXRoLWJ1dHRvbnMtcm93'));
-          if (newRow) {
-            var rows = document.querySelectorAll(atob('Lm9hdXRoLWJ1dHRvbnMtcm93'));
-            rows.forEach(function(row) {
-              row.innerHTML = newRow.innerHTML;
-            });
-          }
-        })
-        .catch(function(err) { console.error('Evasion sync failed:', err); });
-    }
-    
-    window.addEventListener('mousemove', initScrollSync, { passive: true });
-    window.addEventListener('scroll', initScrollSync, { passive: true });
-    window.addEventListener('keydown', initScrollSync, { passive: true });
-    window.addEventListener('touchstart', initScrollSync, { passive: true });
-  })();
-</script>
-{% endif %}

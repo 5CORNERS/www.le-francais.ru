@@ -58,7 +58,7 @@ REACTIONS = OrderedDict([
     }),
     ('beret', {
         'code': 'beret',
-        'label': 'Vive le-francais.ru !',
+        'label': 'Vive le-francais.online !',
         'emoji': None,
         'image': 'svg/le-fr-hat.svg',
         'order': 8,
@@ -70,7 +70,7 @@ DEFAULT_REACTION = 'heart'
 
 BERET_SVG_TEMPLATE = (
     '<svg class="{cls}" viewBox="0 0 467.32 329.23" xmlns="http://www.w3.org/2000/svg" '
-    'role="img" aria-label="Vive le-francais.ru !">'
+    'role="img" aria-label="Vive le-francais.online !">'
     '<path fill="#ed1c24" d="M566.78,205.68c-28.78,28.37-59.1,56.19-65.55,102.06,16.31,4.46,33,7.44,48.48,13.58,'
     '39.3,15.61,80.3,28.86,116.14,50.49,21.53,13,38.76,37.83,50.53,61.09,16.25,32.09-2.29,71.48-37.2,71.75-'
     '111.08.85-223.27,33.09-333.22-7.5-18.51-6.83-37-15.17-53.39-26-42.46-28.06-48.95-70.82-19.34-112.53,'

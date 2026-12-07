@@ -422,9 +422,9 @@ def create_pybb_post_notification(sender, instance: Post, **kwargs):
 		delete_url = reverse('pybb:delete_subscription', args=[instance.topic.id])
 		email_context = {
 			'post': instance,
-			'post_url': 'http://%s%s' % (current_site, instance.get_absolute_url()),
-			'topic_url': 'http://%s%s' % (current_site, instance.topic.get_absolute_url()),
-			'delete_url_full': 'http://%s%s' % (current_site, delete_url),
+			'post_url': 'https://%s%s' % (current_site, instance.get_absolute_url()),
+			'topic_url': 'https://%s%s' % (current_site, instance.topic.get_absolute_url()),
+			'delete_url_full': 'https://%s%s' % (current_site, delete_url),
 			'site': current_site,
 		}
 
@@ -642,7 +642,7 @@ def create_dictionary_notification(sender, instance: UserDayRepetition, **kwargs
 		site_forum_profile = Profile.objects.get(pk=727).avatar_url
 		image_url = Profile.objects.get(pk=727).avatar_url
 	except Profile.DoesNotExist:
-		image_url = 'https://www.le-francais.ru/static/images/cat_logo.png'
+		image_url = 'https://www.le-francais.online/static/images/cat_logo.png'
 	from le_francais_dictionary.utils import message
 	all_repetitions_count = get_repetition_words_query(instance.user).count()
 	if all_repetitions_count != len(instance.repetitions):

@@ -149,7 +149,7 @@ class GeoIpSessionMiddleware(MiddlewareMixin):
 
 
 class DualDomainMiddleware:
-    REWRITABLE_CONTENT_TYPES = ('text/html', 'application/json')
+    REWRITABLE_CONTENT_TYPES = ('text/html', 'application/json', 'application/atom+xml')
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -163,7 +163,7 @@ class DualDomainMiddleware:
         try:
             response = self.get_response(request)
         finally:
-            set_current_tld('ru')
+            set_current_tld('online')
         if not request.is_online_domain:
             return response
 
@@ -210,6 +210,6 @@ class EnforceCustomDomainMiddleware:
 
     def __call__(self, request):
         if 'onrender.com' in request.get_host().lower():
-            new_url = "https://www.le-francais.ru{}".format(request.get_full_path())
+            new_url = "https://www.le-francais.online{}".format(request.get_full_path())
             return HttpResponsePermanentRedirect(new_url)
         return self.get_response(request)

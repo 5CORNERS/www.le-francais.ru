@@ -78,7 +78,7 @@ class Profile(models.Model):
 	comment = models.CharField(max_length=1024, blank=True, null=True)
 
 	def get_unsubscribe_url(self):
-		domain = 'www.le-francais.ru'
+		domain = 'www.le-francais.online'
 		return 'https://' + domain + reverse("mass_mailer:unsubscribe", kwargs={"key": self.key})
 
 	@property
@@ -948,7 +948,7 @@ class Message(models.Model):
 		else:
 			name = recipient.user.username
 		context = dict(
-			domain="www.le-francais.ru",
+			domain="www.le-francais.online",
 			user=recipient.user,
 			profile=recipient,
 			last_payment={

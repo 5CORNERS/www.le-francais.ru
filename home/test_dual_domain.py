@@ -10,6 +10,7 @@ from le_francais.domains import (
     get_files_base_url,
     get_request_tld,
     is_online_host,
+    is_ru_host,
     rewrite_ru_urls_for_online,
 )
 from le_francais.middleware import (
@@ -35,13 +36,22 @@ class DualDomainCoreTests(SimpleTestCase):
         self.assertFalse(is_online_host('www.le-francais.ru'))
         self.assertFalse(is_online_host('hidden-refuge-27954.onrender.com'))
 
+        self.assertTrue(is_ru_host('www.le-francais.ru'))
+        self.assertTrue(is_ru_host('LE-FRANCAIS.RU:443'))
+        self.assertFalse(is_ru_host('www.le-francais.online'))
+        self.assertFalse(is_ru_host('hidden-refuge-27954.onrender.com'))
+
         req_online = self.rf.get('/', HTTP_HOST='WWW.LE-FRANCAIS.ONLINE:443')
         req_ru = self.rf.get('/', HTTP_HOST='www.le-francais.ru')
+        req_other = self.rf.get('/', HTTP_HOST='hidden-refuge-27954.onrender.com')
         self.assertEqual(get_request_tld(req_online), 'online')
         self.assertEqual(get_request_tld(req_ru), 'ru')
-        self.assertEqual(get_request_tld(None), 'ru')
+        self.assertEqual(get_request_tld(req_other), 'online')
+        self.assertEqual(get_request_tld(None), 'online')
         self.assertEqual(get_courses_base_url(req_online), 'https://courses.le-francais.online')
+        self.assertEqual(get_courses_base_url(req_ru), 'https://courses.le-francais.ru')
         self.assertEqual(get_files_base_url(req_online), 'https://files.le-francais.online')
+        self.assertEqual(get_files_base_url(req_ru), 'https://files.le-francais.ru')
 
     def test_rewrite_subdomains_preserves_emails_pay_mail_and_eu(self):
         raw = (
@@ -97,7 +107,7 @@ class DualDomainCoreTests(SimpleTestCase):
         resp_online = mw(req_online)
         self.assertTrue(req_online.is_online_domain)
         self.assertEqual(seen_files_url['inside'], 'https://files.le-francais.online/test.mp3')
-        self.assertEqual(files_le_francais_url('/test.mp3'), 'https://files.le-francais.ru/test.mp3')
+        self.assertEqual(files_le_francais_url('/test.mp3'), 'https://files.le-francais.online/test.mp3')
         self.assertEqual(resp_online.cookies['sessionid']['domain'], '.le-francais.online')
         self.assertEqual(resp_online.cookies['old_sso']['domain'], '.le-francais.online')
         self.assertEqual(resp_online.cookies['old_sso']['max-age'], 0)
@@ -106,6 +116,8 @@ class DualDomainCoreTests(SimpleTestCase):
         req_ru = self.rf.get('/', HTTP_HOST='www.le-francais.ru')
         resp_ru = mw(req_ru)
         self.assertFalse(req_ru.is_online_domain)
+        self.assertEqual(seen_files_url['inside'], 'https://files.le-francais.ru/test.mp3')
+        self.assertEqual(files_le_francais_url('/test.mp3'), 'https://files.le-francais.online/test.mp3')
         self.assertEqual(resp_ru.cookies['sessionid']['domain'], '.le-francais.ru')
         self.assertIn('https://files.le-francais.ru/a.mp3', resp_ru.content.decode('utf-8'))
 
@@ -146,6 +158,7 @@ class DualDomainCoreTests(SimpleTestCase):
         )
         redir = enforce(self.rf.get('/test/', HTTP_HOST='hidden-refuge-27954.onrender.com'))
         self.assertEqual(redir.status_code, 301)
+        self.assertEqual(redir['Location'], 'https://www.le-francais.online/test/')
 
         def inner(req):
             req.is_online_domain = is_online_host(req.get_host())
@@ -166,6 +179,22 @@ class DualDomainCoreTests(SimpleTestCase):
         adapter = AccountAdapter()
         self.assertTrue(adapter.is_safe_url('https://courses.le-francais.online/dashboard/'))
         self.assertTrue(adapter.is_safe_url('https://www.le-francais.online/'))
+
+    def test_middleware_rewrites_atom_feeds_and_resets_default_tld_to_online(self):
+        atom_xml = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<link href="https://www.le-francais.ru/forum/feeds/topics/" rel="self"/>'
+            '</feed>'
+        )
+        mw = DualDomainMiddleware(
+            lambda _r: HttpResponse(atom_xml, content_type='application/atom+xml; charset=utf-8')
+        )
+        resp = mw(self.rf.get('/forum/feeds/topics/', HTTP_HOST='www.le-francais.online'))
+        body = resp.content.decode('utf-8')
+        self.assertIn('https://www.le-francais.online/forum/feeds/topics/', body)
+        self.assertNotIn('www.le-francais.ru', body)
+        self.assertEqual(get_request_tld(None), 'online')
 
 
 import json
@@ -463,10 +492,21 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
             self.assertEqual(pkt_decoded['iss'], 'www.le-francais.online')
             self.assertEqual(pkt_decoded['aud'], 'courses.le-francais.online')
         finally:
-            set_current_tld('ru')
+            set_current_tld('online')
 
         with patch('builtins.open', mock_open(read_data=self.priv_pem)):
-            ru_tok = get_signed_token('courses.le-francais.ru')
+            default_tok = get_signed_token('courses.le-francais.online')
+        default_decoded = jwt.decode(
+            default_tok,
+            self.pub_pem,
+            algorithms=['RS256'],
+            issuer='www.le-francais.online',
+            audience='courses.le-francais.online',
+        )
+        self.assertEqual(default_decoded['iss'], 'www.le-francais.online')
+
+        with patch('builtins.open', mock_open(read_data=self.priv_pem)):
+            ru_tok = get_signed_token('courses.le-francais.ru', tld='ru')
         ru_decoded = jwt.decode(
             ru_tok,
             self.pub_pem,
@@ -484,7 +524,7 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
         self.assertIn("postMessage('logged_out', 'https://courses.le-francais.online')", logout_html)
 
         logout_default_html = render_to_string('account/silent_logout.html', {})
-        self.assertIn("postMessage('logged_out', 'https://courses.le-francais.ru')", logout_default_html)
+        self.assertIn("postMessage('logged_out', 'https://courses.le-francais.online')", logout_default_html)
 
         with open('home/templates/blocks/learning_apps_block.html', encoding='utf-8') as f:
             la_tpl = f.read()
@@ -496,3 +536,53 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
             lessons_min = f.read()
         self.assertIn('files.le-francais.online', lessons_js)
         self.assertIn('files.le-francais.online', lessons_min)
+
+    def test_oauth_buttons_render_google_and_facebook_without_ru_cloak(self):
+        req_ru_geo = self.rf.get('/accounts/login/', HTTP_HOST='www.le-francais.online', secure=True)
+        req_ru_geo.session = {'geoip': {'country_code': 'RU'}}
+        html = render_to_string('account/oauth-buttons.html', {'request': req_ru_geo})
+        self.assertIn('google-oauth-btn', html)
+        self.assertIn('facebook-oauth-btn', html)
+        self.assertNotIn('initScrollSync', html)
+        self.assertNotIn('Evasion sync failed', html)
+
+    def test_mass_mailer_unsubscribe_and_top_menu_use_online_brand(self):
+        from mass_mailer.models import Profile
+        p = Profile(key='12345678-1234-4123-8123-123456789abc')
+        self.assertTrue(p.get_unsubscribe_url().startswith('https://www.le-francais.online/'))
+
+        with open('home/templates/tags/top_menu.html', encoding='utf-8') as f:
+            menu_tpl = f.read()
+        self.assertIn('Le-Francais.online', menu_tpl)
+        self.assertNotIn('Le-Francais.ru', menu_tpl)
+        self.assertNotIn('Поддержать le-francais.ru', menu_tpl)
+
+    def test_day_x_settings_email_and_brand_defaults(self):
+        from le_francais.settings import base as base_settings
+        from forum.reactions import BERET_SVG_TEMPLATE, REACTIONS
+
+        self.assertEqual(base_settings.BASE_URL, 'https://www.le-francais.online')
+        self.assertEqual(base_settings.ACCOUNT_DEFAULT_HTTP_PROTOCOL, 'https')
+        self.assertEqual(base_settings.COURSES_BASE_URL, 'https://courses.le-francais.online')
+        self.assertEqual(base_settings.CROSS_SITE_KEYS_DOMAINS['courses'], 'courses.le-francais.online')
+
+        for path in (
+            'mass_mailer/templates/mass_mailer/auto_messages/after_payment.html',
+            'mass_mailer/templates/mass_mailer/auto_messages/after_payment.txt',
+        ):
+            with open(path, encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn('https://www.le-francais.online/forum/topic/3139/', content, msg=path)
+            self.assertNotIn('https://www.le-francais.ru', content, msg=path)
+
+        for path in (
+            'home/templates/pybb/mail_templates/quote_email_body-html.html',
+            'home/templates/pybb/mail_templates/reply_email_body-html.html',
+        ):
+            with open(path, encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn('на форуме le-francais.online', content, msg=path)
+            self.assertNotIn('на форуме le-francais.ru', content, msg=path)
+
+        self.assertEqual(REACTIONS['beret']['label'], 'Vive le-francais.online !')
+        self.assertIn('Vive le-francais.online !', BERET_SVG_TEMPLATE)

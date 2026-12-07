@@ -420,7 +420,7 @@ WAGTAIL_SITE_NAME = "le_francais"
 
 # Base URL to use when referring to full URLs within the Wagtail admin backend-
 # e.g. in notification emails. Don't include '/admin' or a trailing slash
-BASE_URL = 'www.le-francais.ru'
+BASE_URL = 'https://www.le-francais.online'
 
 X_FRAME_OPTIONS = os.environ.get('X_FRAME_OPTIONS', 'SAMEORIGIN')
 
@@ -433,6 +433,7 @@ YANDEX_CLOUD_KEY = os.getenv('YANDEX_CLOUD_KEY', None)
 ACCOUNT_AUTHENTICATION_METHOD = 'email'
 ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
 ACCOUNT_SESSION_REMEMBER = True
 ACCOUNT_SIGNUP_FORM_CLASS = 'custom_user.forms.CaptchaAllauthSignupForm'
 ACCOUNT_ADAPTER = 'le_francais.adapter.AccountAdapter'
@@ -675,7 +676,7 @@ NOTIFICATIONS_AUTO_CHECK_NEW = os.getenv('NOTIFICATIONS_AUTO_CHECK_NEW', '1') ==
 NPM_STATIC_FILES_PREFIX = 'jslib'
 
 FILES_LE_FRANCAIS_HTTPS = os.getenv('FILES_LE_FRANCAIS_HTTPS', 'True') == 'True'
-FILES_LE_FRANCAIS_SITENAME = os.getenv('FILES_LE_FRANCAIS_SITENAME', 'files.le-francais.ru')
+FILES_LE_FRANCAIS_SITENAME = os.getenv('FILES_LE_FRANCAIS_SITENAME', 'files.le-francais.online')
 
 GEOIP_PATH=os.path.join(BASE_DIR, os.getenv('GEOIP_GEOLITE2_PATH', ''))
 GEOIP_CITY=os.getenv('GEOIP_GEOLITE2_CITY_FILENAME')
@@ -685,8 +686,8 @@ DICTIONARY_CROSS_SITE_KEYS = {
     os.getenv('COURSES_FLASHCARDS_KEY'): 'courses'
 }
 CROSS_SITE_KEYS_DOMAINS = {
-    'courses': 'courses.le-francais.ru'
+    'courses': 'courses.le-francais.online'
 }
 
-COURSES_BASE_URL = 'https://courses.le-francais.ru'
+COURSES_BASE_URL = 'https://courses.le-francais.online'
 COURSES_FETCH_PACKETS_PATH = '/flashcards/api/{0}/packets/'

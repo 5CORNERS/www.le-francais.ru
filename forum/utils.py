@@ -73,7 +73,7 @@ def send_forum_mail(users, template, context=None, preference_type='reply'):
     current_site = context.get('site') or Site.objects.get_current()
     context['site'] = current_site
     if 'profile_settings_url' not in context:
-        context['profile_settings_url'] = 'http://%s%s' % (
+        context['profile_settings_url'] = 'https://%s%s' % (
             current_site, reverse('pybb:edit_profile')
         )
 

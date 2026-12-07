@@ -11,7 +11,7 @@ def create_dictionary_notification(sender, instance: UserDayRepetition, **kwargs
 		site_forum_profile = Profile.objects.get(pk=727).avatar_url
 		image_url = Profile.objects.get(pk=727).avatar_url
 	except Profile.DoesNotExist:
-		image_url = 'https://www.le-francais.ru/static/images/cat_logo.png'
+		image_url = 'https://www.le-francais.online/static/images/cat_logo.png'
 	from le_francais_dictionary.utils import message
 	all_repetitions_count = get_repetition_words_query(instance.user).count()
 	if all_repetitions_count != len(instance.repetitions):
