@@ -111,6 +111,16 @@
     {% endblock %}
 		{% get_full_path as full_path %}
     {% block canonical %}<link rel="canonical" href="{% split_canonical full_path %}"/>{% endblock %}
+    {% block opengraph %}
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}"/>
+    <meta property="og:site_name" content="Le-Francais.online"/>
+    <meta property="og:locale" content="ru_RU"/>
+    <meta property="og:url" content="{% block og_url %}{% split_canonical full_path %}{% endblock %}"/>
+    <meta property="og:title" content="{% block og_title %}{% if self.seo_title %}{{ self.seo_title }}{% elif self.title %}{{ self.title }}{% else %}Французский язык{% endif %}{% endblock %}"/>
+    <meta property="og:description" content="{% block og_description %}{% if self.search_description %}{{ self.search_description }}{% endif %}{% endblock %}"/>
+    <meta property="og:image" content="{% block og_image %}https://{{ request.get_host }}{% static 'favicon/android-chrome-192x192.png' %}{% endblock %}"/>
+    {% endblock %}
+    {% block structured_data %}{% include 'includes/seo_jsonld.html' %}{% endblock %}
 
     {% block extra_css %}
         {# Override this in templates to add extra stylesheets #}

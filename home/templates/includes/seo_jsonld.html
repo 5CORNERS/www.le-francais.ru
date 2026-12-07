@@ -1,0 +1,41 @@
+{% load static %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "EducationalOrganization",
+      "@id": "https://{{ request.get_host }}/#organization",
+      "name": "Le-Francais.online",
+      "alternateName": "Le-Francais",
+      "url": "https://{{ request.get_host }}/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://{{ request.get_host }}{% static 'images/cat_logo.png' %}"
+      },
+      "sameAs": [
+        "https://vk.com/le_francais_ru",
+        "https://www.facebook.com/groups/lefrancais.ru/",
+        "https://t.me/le_francais",
+        "https://twitter.com/le_francais_ru",
+        "https://www.youtube.com/channel/UCX2cAgrJEcOJH24xOBnMoiw"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://{{ request.get_host }}/#website",
+      "url": "https://{{ request.get_host }}/",
+      "name": "Le-Francais.online",
+      "inLanguage": "ru",
+      "publisher": {
+        "@id": "https://{{ request.get_host }}/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://{{ request.get_host }}/search/?query={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+  ]
+}
+</script>

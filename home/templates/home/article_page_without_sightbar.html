@@ -26,6 +26,7 @@
 {% block meta %}
     <meta name="nav-root-id" content="{{ self.get_nav_root.id }}">
     <meta name="page-id" content="{{ self.id }}">
+    {% if not self.show_in_sitemap %}<meta name="robots" content="noindex" />{% endif %}
 {% endblock %}
 
 {% block content %}

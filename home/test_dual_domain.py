@@ -168,6 +168,9 @@ class DualDomainCoreTests(SimpleTestCase):
         self.assertTrue(adapter.is_safe_url('https://www.le-francais.online/'))
 
 
+import json
+import re
+
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from le_francais.sitemaps import _finalize_sitemap_response
@@ -181,13 +184,13 @@ class DualDomainSeoAndAdsTests(SimpleTestCase):
         req_online = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.online', secure=True)
         txt_online = render_to_string('robots.txt', {'request': req_online})
         self.assertIn('Host: https://www.le-francais.online', txt_online)
-        self.assertIn('sitemap: https://www.le-francais.online/sitemap.xml', txt_online)
+        self.assertIn('Sitemap: https://www.le-francais.online/sitemap.xml', txt_online)
         self.assertNotIn('le-francais.ru', txt_online)
 
         req_ru = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.ru', secure=True)
         txt_ru = render_to_string('robots.txt', {'request': req_ru})
         self.assertIn('Host: https://www.le-francais.ru', txt_ru)
-        self.assertIn('sitemap: https://www.le-francais.ru/sitemap.xml', txt_ru)
+        self.assertIn('Sitemap: https://www.le-francais.ru/sitemap.xml', txt_ru)
 
     def test_sitemap_response_helper_rewrites_online_xml_without_touching_ru(self):
         xml = (
@@ -220,6 +223,84 @@ class DualDomainSeoAndAdsTests(SimpleTestCase):
             topic_tpl = f.read()
         self.assertNotIn('href="https://www.le-francais.ru{{', topic_tpl)
         self.assertIn('https://{{ request.get_host }}{{ topic.get_absolute_url }}', topic_tpl)
+
+    def test_robots_txt_unblocks_static_components_and_scopes_mediapartners(self):
+        req_online = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.online', secure=True)
+        txt_online = render_to_string('robots.txt', {'request': req_online})
+        self.assertIn('Host: https://www.le-francais.online', txt_online)
+        self.assertIn('Sitemap: https://www.le-francais.online/sitemap.xml', txt_online)
+        self.assertNotIn('Disallow: /static/components/', txt_online)
+        self.assertIn('User-agent: Mediapartners-Google', txt_online)
+        self.assertIn('Disallow: /accounts/', txt_online)
+        self.assertNotIn('le-francais.ru', txt_online)
+
+    def test_wagtail_noindex_templates_use_ascii_quotes(self):
+        wagtail_templates = [
+            'home/templates/home/article_page.html',
+            'home/templates/home/article_page_without_sightbar.html',
+            'home/templates/home/default_page.html',
+            'home/templates/home/lesson_page.html',
+            'home/templates/home/page_with_sidebar.html',
+            'home/templates/home/page_with_sidebar_without_right_sidebar.html',
+            'home/templates/home/podcast_page.html',
+        ]
+        for tpl_path in wagtail_templates:
+            with open(tpl_path, encoding='utf-8') as f:
+                body = f.read()
+            self.assertNotIn('\u201drobot', body, msg=tpl_path)
+            self.assertNotIn('\u201dnoindex\u201d', body, msg=tpl_path)
+            self.assertIn('<meta name="robots" content="noindex" />', body, msg=tpl_path)
+
+    def test_seo_jsonld_partial_and_opengraph_blocks_are_valid(self):
+        req_online = self.rf.get('/conjugaison/avoir/', HTTP_HOST='www.le-francais.online', secure=True)
+        rendered = render_to_string('includes/seo_jsonld.html', {'request': req_online})
+        match = re.search(
+            r'<script type="application/ld\+json">\s*(\{.*\})\s*</script>',
+            rendered,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        data = json.loads(match.group(1))
+        self.assertEqual(data['@context'], 'https://schema.org')
+        types = {node['@type'] for node in data['@graph']}
+        self.assertEqual(types, {'EducationalOrganization', 'WebSite'})
+        website = [n for n in data['@graph'] if n['@type'] == 'WebSite'][0]
+        self.assertEqual(website['url'], 'https://www.le-francais.online/')
+        self.assertEqual(
+            website['potentialAction']['target'],
+            'https://www.le-francais.online/search/?query={search_term_string}',
+        )
+
+        for tpl_path in ('home/templates/base.html', 'home/templates/forum.html'):
+            with open(tpl_path, encoding='utf-8') as f:
+                tpl = f.read()
+            self.assertIn('property="og:url"', tpl, msg=tpl_path)
+            self.assertIn('property="og:site_name"', tpl, msg=tpl_path)
+            self.assertIn("include 'includes/seo_jsonld.html'", tpl, msg=tpl_path)
+
+    def test_le_nombres_templates_have_canonical_and_valid_online_jsonld(self):
+        req_online = self.rf.get('/le_nombres/', HTTP_HOST='www.le-francais.online', secure=True)
+        req_online.user_agent = MagicMock(is_pc=True)
+        for tpl_name in ('indexf18b.html', 'indexf18b_mobile.html'):
+            rendered = render_to_string(tpl_name, {'request': req_online})
+            self.assertIn(
+                '<link rel="canonical" href="https://www.le-francais.online/le_nombres/"/>',
+                rendered,
+                msg=tpl_name,
+            )
+            self.assertNotIn('languageguide.org', rendered.lower(), msg=tpl_name)
+            match = re.search(
+                r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>',
+                rendered,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(match, msg=tpl_name)
+            data = json.loads(match.group(1))
+            self.assertEqual(data['@type'], 'BreadcrumbList')
+            self.assertEqual(
+                data['itemListElement'][0]['item']['@id'],
+                'https://www.le-francais.online/',
+            )
 
 
 import datetime

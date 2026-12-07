@@ -1,3 +1,13 @@
+User-agent: Mediapartners-Google
+Disallow: /accounts/
+Disallow: /comments
+Disallow: /payments/
+Disallow: /old_site/
+Disallow: /conjugation/
+Disallow: /conjugaison/polly/
+Disallow: /conjugaison/verbs_autocomplete/
+Allow: /
+
 User-agent: *
 Disallow: /lecons/bibliotheque/resumes/
 Disallow: /lecons/futur/
@@ -11,8 +21,7 @@ Disallow: /payments/
 Disallow: /conjugaison/polly/
 Disallow: /conjugaison/verbs_autocomplete/
 Disallow: /home/lesson-transcript-prototype/
-Disallow: /static/components/
 
 Host: https://{{ request.get_host }}
 
-sitemap: https://{{ request.get_host }}/sitemap.xml
+Sitemap: https://{{ request.get_host }}/sitemap.xml
