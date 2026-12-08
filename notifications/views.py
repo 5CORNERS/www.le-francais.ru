@@ -7,7 +7,7 @@ from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.http import require_POST, require_GET, require_http_methods
 from django.core.exceptions import SuspiciousOperation
 
 from notifications.utils import query_notifications
@@ -88,9 +88,9 @@ def get_drop_content_html(request):
 
 
 @csrf_exempt
-@require_POST
+@require_http_methods(['GET', 'POST'])
 def has_new_notifications(request):
-	if not NOTIFICATIONS_AUTO_CHECK_NEW or request.user.is_anonymous:
+	if request.method != 'POST' or not NOTIFICATIONS_AUTO_CHECK_NEW or request.user.is_anonymous:
 		return JsonResponse({'hasNewNotifications': False}, status=200)
 	user_check = request.user.check_notifications
 	try:

@@ -57,7 +57,7 @@ class Notification(models.Model):
 		(TOPICS, 'Topics'),
 		(INTERVAL_REPETITIONS, 'Interval Repetitions')
 	]
-	title = models.CharField(max_length=50)
+	title = models.CharField(max_length=100)
 	key = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
 	# field was removed
 	# text = models.CharField(max_length=100)
@@ -532,7 +532,7 @@ def create_post_reaction_notification(sender, instance, **kwargs):
 			notification.delete()
 		return create_post_reaction_notification(sender, instance, **kwargs)
 
-	notification.title = 'Новая реакция на ваш пост: {}'.format(reaction_label)
+	notification.title = 'Новая реакция на ваш пост: {}'.format(reaction_label)[:100]
 	notification.category = notification.LIKES
 	notification.data = dict(
 		username=instance.user.pybb_profile.get_display_name(),

@@ -70,12 +70,41 @@ LABELS_EMPTY = {
     'datetime': None
 }
 
+def _parse_creative_sizes(raw_sizes, max_width):
+    fixed_width_sizes = []
+    fluid_sizes = []
+    for size in raw_sizes:
+        if not isinstance(size, str) or size.count(':') != 1:
+            continue
+        size_str, fluid_str = size.split(':')
+        if size_str.count('x') != 1:
+            continue
+        width_str, height_str = size_str.split('x')
+        try:
+            width = int(width_str) if width_str != 'null' else None
+            height = int(height_str) if height_str != 'null' else None
+        except ValueError:
+            continue
+        fluid = fluid_str == 'true'
+        if not fluid and width is not None:
+            fixed_width_sizes.append(
+                {'width': width, 'height': height, 'fluid': fluid})
+        else:
+            fluid_sizes.append(
+                {'width': width, 'height': height, 'fluid': fluid})
+
+    fixed_width_sizes = [x for x in fixed_width_sizes if x['width'] <= max_width]
+    fixed_width_sizes.sort(key=lambda x: x['width'], reverse=True)
+    return fluid_sizes + fixed_width_sizes
+
+
 def get_creative_dict(request) -> Dict:
     name = request.GET.get('ad_unit_name')
     placements = request.GET.getlist('placement')
     sizes = request.GET.getlist('sizes')
-    country_code = request.session['geoip'].get('country_code')
-    city = request.session['geoip'].get('city')
+    geoip = request.session.get('geoip') or {}
+    country_code = geoip.get('country_code')
+    city = geoip.get('city')
     utm_source = request.GET.get('ad_unit_utm_source')
     try:
         max_width = float(request.GET.get('max_width'))
@@ -212,30 +241,12 @@ def get_creative_dict(request) -> Dict:
         line_item_id__in=[li.pk for li in line_items_list], disable=False
     ).order_by('-line_item__priority')
 
-    fixed_width_sizes = []
-    fluid_sizes = []
-    for size in sizes:
-        size_str, fluid = size.split(':')
-        fluid = fluid == 'true'
-        width, height = size_str.split('x')
-        width = int(width) if width != 'null' else None
-        height = int(height) if height != 'null' else None
-        if not fluid and width is not None:
-            fixed_width_sizes.append(
-                {'width': width, 'height': height, 'fluid': fluid})
-        else:
-            fluid_sizes.append(
-                {'width': width, 'height': height, 'fluid': fluid})
-
-    fixed_width_sizes = list(filter(lambda x: x['width'] <= max_width, fixed_width_sizes))
-    fixed_width_sizes.sort(key=lambda x: x['width'], reverse=True)
-
-    sizes = fluid_sizes + fixed_width_sizes
+    sizes = _parse_creative_sizes(sizes, max_width)
 
     if sizes:
-        heights = [s['height'] for s in sizes]
+        heights = [s['height'] for s in sizes if s['height'] is not None]
         heights.sort()
-        max_height = heights[-1]
+        max_height = heights[-1] if heights else 0
         creatives_list = list(filter(
             lambda c: (((c.width, c.height) in [(s['width'], s['height']) for s in sizes]) or (c.fluid and [s['fluid'] for s in sizes] and (c.height is None or c.height == 0 or c.height <= max_height or max_height == 0))) and (c.width < max_width),
             creatives

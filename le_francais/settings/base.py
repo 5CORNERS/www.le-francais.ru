@@ -385,6 +385,7 @@ MASS_MAILER_DEFAULT_CHUNK_SIZE = 10
 MASS_MAILER_DEFAULT_DELAY = 60
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Le-francais.ru <no-reply@mail.le-francais.ru>')
 DEFAULT_REPLY_TO_EMAIL = os.getenv('DEFAULT_REPLY_TO_EMAIL', DEFAULT_FROM_EMAIL)
+SERVER_EMAIL = os.getenv('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
 
 # if os.getenv('EMAIL_HOST', False):
 #     EMAIL_HOST = os.getenv('EMAIL_HOST')
@@ -617,7 +618,7 @@ LOGGING = {
         'mail_admins': {
             'level': 'ERROR',
             'filters': ['require_debug_false'],
-            'class': 'django.utils.log.AdminEmailHandler',
+            'class': 'le_francais.log.SafeAdminEmailHandler',
         },
     },
     'loggers': {
@@ -630,6 +631,26 @@ LOGGING = {
             'propagate': False
         },
         'filelock': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'botocore': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'boto3': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'urllib3': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        's3transfer': {
             'handlers': ['console'],
             'level': 'WARNING',
             'propagate': False,

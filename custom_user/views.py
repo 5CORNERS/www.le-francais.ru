@@ -145,15 +145,21 @@ def update_timezone(request):
 
 @csrf_exempt
 def add_log_message(request):
-    data = json.loads(request.body)
+    if request.method != 'POST':
+        return HttpResponseBadRequest('POST required')
+    if not request.body:
+        return HttpResponseBadRequest('Empty request body')
+    try:
+        data = json.loads(request.body)
+    except (ValueError, TypeError):
+        return HttpResponseBadRequest('Invalid JSON')
+    if not isinstance(data, dict) or 'message' not in data or 'type' not in data:
+        return HttpResponseBadRequest('Missing required fields')
     message = data['message']
     type = data['type']
-    if 'value' in data.keys():
-        value = data['value']
-    else:
-        value = None
-    if not type in [choice[0] for choice in LogMessage.TYPES_CHOICES]:
-        return HttpResponseBadRequest
+    value = data.get('value')
+    if type not in [choice[0] for choice in LogMessage.TYPES_CHOICES]:
+        return HttpResponseBadRequest('Invalid type')
     user = None
     if request.user.is_authenticated:
         user = request.user

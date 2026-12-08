@@ -586,3 +586,117 @@ class DualDomainSsoAndFrontendTests(SimpleTestCase):
 
         self.assertEqual(REACTIONS['beret']['label'], 'Vive le-francais.online !')
         self.assertIn('Vive le-francais.online !', BERET_SVG_TEMPLATE)
+
+
+class RenderProductionErrorHardeningTests(SimpleTestCase):
+    def setUp(self):
+        self.rf = RequestFactory()
+
+    def test_server_email_safe_admin_handler_and_botocore_loggers(self):
+        from le_francais.log import SafeAdminEmailHandler
+        from le_francais.settings import base as base_settings
+
+        self.assertEqual(base_settings.SERVER_EMAIL, base_settings.DEFAULT_FROM_EMAIL)
+        self.assertNotIn('root@localhost', base_settings.SERVER_EMAIL)
+        self.assertEqual(
+            base_settings.LOGGING['handlers']['mail_admins']['class'],
+            'le_francais.log.SafeAdminEmailHandler',
+        )
+        for logger_name in ('botocore', 'boto3', 'urllib3', 's3transfer'):
+            cfg = base_settings.LOGGING['loggers'][logger_name]
+            self.assertEqual(cfg['level'], 'WARNING', msg=logger_name)
+            self.assertIs(cfg['propagate'], False, msg=logger_name)
+
+        handler = SafeAdminEmailHandler()
+        with patch('django.core.mail.mail_admins', side_effect=RuntimeError('SES rejected')):
+            handler.send_mail('subject', 'message')
+
+    def test_beret_reaction_notification_title_fits_field_max_length(self):
+        from forum.reactions import REACTIONS
+        from notifications.models import Notification, create_post_reaction_notification
+
+        title_field = Notification._meta.get_field('title')
+        self.assertEqual(title_field.max_length, 100)
+
+        expected_title = 'Новая реакция на ваш пост: {}'.format(REACTIONS['beret']['label'])
+        self.assertLessEqual(len(expected_title), title_field.max_length)
+
+        fake_notification = MagicMock()
+        fake_notification.LIKES = Notification.LIKES
+        fake_instance = MagicMock()
+        fake_instance.id = 123
+        fake_instance.reaction_type = 'beret'
+        fake_instance.active = True
+        fake_instance.user = MagicMock()
+        fake_instance.user.pybb_profile.avatar_url = 'https://www.le-francais.online/media/a.png'
+        fake_instance.user.pybb_profile.get_display_name.return_value = 'Alice'
+        fake_instance.post = MagicMock()
+        fake_instance.post.user = MagicMock()
+        fake_instance.post.get_absolute_url.return_value = '/forum/post/26952/'
+        fake_instance.post.body = 'Bonjour'
+        fake_instance.post.topic.get_absolute_url.return_value = '/forum/topic/1/'
+
+        with patch('notifications.models.ContentType.objects.get_for_model', return_value=MagicMock()), \
+                patch('notifications.models.NotificationImage.objects.get_or_create', return_value=(MagicMock(), False)), \
+                patch('notifications.models.Notification.objects.get_or_create', return_value=(fake_notification, False)), \
+                patch('notifications.models.clean_post', return_value='Bonjour'):
+            create_post_reaction_notification(sender=None, instance=fake_instance)
+            self.assertEqual(fake_notification.title, expected_title)
+            self.assertLessEqual(len(fake_notification.title), 100)
+
+            with patch('forum.reactions.get_reaction', return_value={'label': 'x' * 150, 'emoji': None, 'image': None}):
+                create_post_reaction_notification(sender=None, instance=fake_instance)
+                self.assertEqual(len(fake_notification.title), 100)
+
+    def test_has_new_notifications_handles_get_gracefully_for_redirected_tabs(self):
+        from django.contrib.auth.models import AnonymousUser
+        from notifications.views import has_new_notifications
+
+        req = self.rf.get('/api/has_new_notifications/', HTTP_HOST='www.le-francais.online')
+        req.user = AnonymousUser()
+        resp = has_new_notifications(req)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(json.loads(resp.content.decode('utf-8')), {'hasNewNotifications': False})
+
+    def test_bot_probed_views_return_400_or_empty_instead_of_500(self):
+        from django.contrib.auth.models import AnonymousUser
+        from ads.views import _parse_creative_sizes
+        from conjugation.utils import autocomplete_infinitive_levenshtein
+        from custom_user.views import add_log_message
+        from home.views import get_lesson_url
+
+        req_get_lesson = self.rf.get('/api/get_lesson_url/')
+        req_get_lesson.session = MagicMock(session_key=None)
+        self.assertEqual(get_lesson_url(req_get_lesson).status_code, 400)
+
+        req_post_lesson = self.rf.post('/api/get_lesson_url/', {})
+        req_post_lesson.session = MagicMock(session_key=None)
+        self.assertEqual(get_lesson_url(req_post_lesson).status_code, 400)
+
+        for body in (
+            b'',
+            b'{',
+            json.dumps({'message': 'test', 'type': 'invalid_type'}).encode('utf-8'),
+        ):
+            req_log = self.rf.post('/accounts/add-log-message/', data=body, content_type='application/json')
+            req_log.user = AnonymousUser()
+            req_log.session = MagicMock(session_key=None)
+            resp_log = add_log_message(req_log)
+            self.assertIsInstance(resp_log, HttpResponse)
+            self.assertEqual(resp_log.status_code, 400)
+
+        with patch('conjugation.models.Verb.objects.raw') as mock_raw:
+            self.assertEqual(autocomplete_infinitive_levenshtein('w' * 260, False, 10), [])
+            mock_raw.assert_not_called()
+
+        parsed = _parse_creative_sizes(
+            ['300x600:false&sizes=336x280:false', 'bad', 'abcx100:false', '300x250:false', 'nullx0:true'],
+            500,
+        )
+        self.assertEqual(
+            parsed,
+            [
+                {'width': None, 'height': 0, 'fluid': True},
+                {'width': 300, 'height': 250, 'fluid': False},
+            ],
+        )

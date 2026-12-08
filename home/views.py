@@ -11,7 +11,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse, HttpResponseNotFound
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, JsonResponse, HttpResponseNotFound
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -225,10 +225,15 @@ xhr.send()
 
 
 def get_lesson_url(request):
-    lesson_number = request.POST['lesson_number']
+    if request.method != 'POST':
+        return HttpResponseBadRequest('POST required')
+    lesson_number = request.POST.get('lesson_number')
+    if not lesson_number:
+        return HttpResponseBadRequest('Missing lesson_number')
+    session_key = request.session.session_key or ''
     return JsonResponse(dict(
         lesson_url=f'{files_le_francais_url("")}/listen_v2.php?number=' + str(
-            lesson_number) + '&key=' + request.session.session_key))
+            lesson_number) + '&key=' + session_key))
 
 
 class GiveMeACoffee(View):

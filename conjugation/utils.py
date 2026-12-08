@@ -245,6 +245,8 @@ def message(val, param1, param2, param5):
 
 def autocomplete_infinitive_levenshtein(s, reflexive, limit, max_distance=3,
                                         max_show=5):
+	if not s or len(s) > 80 or len(s.encode('utf-8')) > 255:
+		return []
 	from .models import Verb
 	autocomplete_list = []
 	verbs = Verb.objects.raw('''SELECT * FROM
