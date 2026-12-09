@@ -1,5 +1,8 @@
 User-agent: Mediapartners-Google
 Disallow: /accounts/
+Disallow: /login/
+Disallow: /complete/
+Disallow: /disconnect/
 Disallow: /comments
 Disallow: /payments/
 Disallow: /old_site/
@@ -8,11 +11,66 @@ Disallow: /conjugaison/polly/
 Disallow: /conjugaison/verbs_autocomplete/
 Allow: /
 
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: AwarioBot
+Disallow: /
+
+User-agent: meta-externalagent
+Disallow: /accounts/
+Disallow: /payments/
+Disallow: /forum/users/
+Disallow: /forum/post/
+Disallow: /login/
+Disallow: /complete/
+Disallow: /disconnect/
+Disallow: /comments
+Disallow: /old_site/
+Disallow: /conjugation/
+Disallow: /conjugaison/polly/
+Disallow: /conjugaison/verbs_autocomplete/
+Disallow: /conjugaison/search/
+
+User-agent: meta-webindexer
+Disallow: /accounts/
+Disallow: /payments/
+Disallow: /forum/users/
+Disallow: /forum/post/
+Disallow: /login/
+Disallow: /complete/
+Disallow: /disconnect/
+Disallow: /comments
+Disallow: /old_site/
+Disallow: /conjugation/
+Disallow: /conjugaison/polly/
+Disallow: /conjugaison/verbs_autocomplete/
+Disallow: /conjugaison/search/
+
+User-agent: ClaudeBot
+Crawl-delay: 2
+Disallow: /accounts/
+Disallow: /payments/
+Disallow: /forum/users/
+Disallow: /forum/post/
+Disallow: /login/
+Disallow: /complete/
+Disallow: /disconnect/
+Disallow: /comments
+Disallow: /old_site/
+Disallow: /conjugation/
+Disallow: /conjugaison/polly/
+Disallow: /conjugaison/verbs_autocomplete/
+Disallow: /conjugaison/search/
+
 User-agent: *
 Disallow: /lecons/bibliotheque/resumes/
 Disallow: /lecons/futur/
 Disallow: /old_site/
 Disallow: /accounts/
+Disallow: /login/
+Disallow: /complete/
+Disallow: /disconnect/
 Disallow: /forum/post/
 Disallow: /forum/users/
 Disallow: /comments

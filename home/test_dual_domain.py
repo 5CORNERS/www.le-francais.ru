@@ -611,6 +611,24 @@ class RenderProductionErrorHardeningTests(SimpleTestCase):
         with patch('django.core.mail.mail_admins', side_effect=RuntimeError('SES rejected')):
             handler.send_mail('subject', 'message')
 
+    @override_settings(DEBUG=False)
+    def test_django_request_error_sends_single_admin_email_not_duplicate(self):
+        import logging
+        from le_francais.settings import base as base_settings
+
+        django_logger_cfg = base_settings.LOGGING['loggers'].get('django')
+        self.assertIsNotNone(django_logger_cfg)
+        self.assertIs(django_logger_cfg.get('propagate'), False)
+        self.assertIn('mail_admins', django_logger_cfg.get('handlers', []))
+
+        with patch('le_francais.log.SafeAdminEmailHandler.send_mail') as mock_send_mail:
+            logging.getLogger('django.request').error('Internal Server Error: /test/')
+            self.assertEqual(mock_send_mail.call_count, 1)
+
+            mock_send_mail.reset_mock()
+            logging.getLogger('custom_app_test').error('App error')
+            self.assertEqual(mock_send_mail.call_count, 1)
+
     def test_beret_reaction_notification_title_fits_field_max_length(self):
         from forum.reactions import REACTIONS
         from notifications.models import Notification, create_post_reaction_notification
@@ -700,3 +718,56 @@ class RenderProductionErrorHardeningTests(SimpleTestCase):
                 {'width': 300, 'height': 250, 'fluid': False},
             ],
         )
+
+    def test_robots_txt_blocks_aggressive_crawlers_and_oauth_complete_endpoints(self):
+        req_online = self.rf.get('/robots.txt', HTTP_HOST='www.le-francais.online', secure=True)
+        txt = render_to_string('robots.txt', {'request': req_online})
+        self.assertIn('Host: https://www.le-francais.online', txt)
+        self.assertIn('Sitemap: https://www.le-francais.online/sitemap.xml', txt)
+        self.assertIn('User-agent: Mediapartners-Google', txt)
+        self.assertNotIn('Disallow: /static/components/', txt)
+        self.assertNotIn('le-francais.ru', txt)
+
+        for agent_block in (
+            'User-agent: MJ12bot\nDisallow: /',
+            'User-agent: AwarioBot\nDisallow: /',
+            'User-agent: meta-externalagent',
+            'User-agent: meta-webindexer',
+            'User-agent: ClaudeBot\nCrawl-delay: 2',
+        ):
+            normalized = txt.replace('\r\n', '\n')
+            self.assertIn(agent_block, normalized)
+
+        star_section = txt.replace('\r\n', '\n').split('User-agent: *', 1)[1]
+        self.assertIn('Disallow: /login/', star_section)
+        self.assertIn('Disallow: /complete/', star_section)
+        self.assertIn('Disallow: /disconnect/', star_section)
+
+    @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+    def test_top_menu_auth_and_payment_links_use_nofollow_and_avoid_self_nesting(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        with open('home/templates/tags/top_menu.html', encoding='utf-8') as f:
+            menu_tpl = f.read()
+        self.assertIn('rel="nofollow"', menu_tpl)
+
+        req_login = self.rf.get('/accounts/login/', HTTP_HOST='www.le-francais.online', secure=True)
+        req_login.user = AnonymousUser()
+        req_login.site = None
+        empty_qs = MagicMock()
+        empty_qs.first.return_value = None
+        with patch('wagtail.core.templatetags.wagtailcore_tags.Page.objects.filter', return_value=empty_qs):
+            html_login = render_to_string('tags/top_menu.html', {'request': req_login, 'user': req_login.user})
+            self.assertNotIn('?next=/accounts/login/', html_login)
+            self.assertNotIn('next=/accounts/login/', html_login)
+            self.assertIn('href="/accounts/login/"', html_login)
+            self.assertIn('href="/accounts/signup/"', html_login)
+            self.assertIn('rel="nofollow"', html_login)
+
+            req_conj = self.rf.get('/conjugaison/avoir/', HTTP_HOST='www.le-francais.online', secure=True)
+            req_conj.user = AnonymousUser()
+            req_conj.site = None
+            html_conj = render_to_string('tags/top_menu.html', {'request': req_conj, 'user': req_conj.user})
+            self.assertIn('href="/accounts/login/?next=/conjugaison/avoir/"', html_conj)
+            self.assertIn('href="/accounts/signup/?next=/conjugaison/avoir/"', html_conj)
+            self.assertIn('next=/conjugaison/avoir/&', html_conj)

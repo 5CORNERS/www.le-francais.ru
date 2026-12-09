@@ -35,7 +35,7 @@
                                     style="text-overflow: ellipsis;max-width: 106px;">{{ request.user.username }}</span>
                             </h6>
                             <a class="dropdown-item{% if '/payments/' in request.path %} active{% endif %}"
-                               href="{% url 'payments:payments' %}?next={{ request.path }}&success_modal=success-payment-modal&fail_modal=fail-payment-modal">Пополнить
+                               href="{% url 'payments:payments' %}?next={{ request.path }}&success_modal=success-payment-modal&fail_modal=fail-payment-modal" rel="nofollow">Пополнить
                                 запасы</a>
                             <div class="dropdown-divider"></div>
                             <a class="dropdown-item"
@@ -75,12 +75,13 @@
                             <a class="dropdown-item"
                                href="{% url 'donations:donation_page' %}">Поддержать Le-Francais</a>
                             <a class="dropdown-item"
-                               href="{% url 'account_logout' %}?next={{ request.path }}">Выйти{# TODO l18n #}</a>
+                               href="{% url 'account_logout' %}?next={{ request.path }}" rel="nofollow">Выйти{# TODO l18n #}</a>
                         </div>
                     </li>
                 {% else %}
                     <li class="nav-item dropdown" style="top: -1px;">
-                        <a href="{% url 'account_login' %}?next={{ request.path }}"
+                        <a href="{% url 'account_login' %}{% if '/accounts/' not in request.path and '/payments/' not in request.path and request.path != '/' %}?next={{ request.path }}{% endif %}"
+                           rel="nofollow"
                            class="nav-link dropdown-toggle px-2 px-lg-2"
                            id="loginDropdown"
                            role="button"
@@ -96,9 +97,9 @@
                              aria-labelledby="loginDropdown"
                              style="position: absolute">
                             <a class="dropdown-item"
-                               href="{% url 'account_login' %}?next={{ request.path }}">{% trans "Login" %}</a>
+                               href="{% url 'account_login' %}{% if '/accounts/' not in request.path and '/payments/' not in request.path and request.path != '/' %}?next={{ request.path }}{% endif %}" rel="nofollow">{% trans "Login" %}</a>
                             <a class="dropdown-item"
-                               href="{% url 'account_signup' %}?next={{ request.path }}">Регистрация{# TODO l18n #}</a>
+                               href="{% url 'account_signup' %}{% if '/accounts/' not in request.path and '/payments/' not in request.path and request.path != '/' %}?next={{ request.path }}{% endif %}" rel="nofollow">Регистрация{# TODO l18n #}</a>
                         </div>
                     </li>
                 {% endif %}
@@ -111,7 +112,8 @@
 {#                </li>#}
                 <li class="nav-item">
                     <a class="nav-link coffee-icon swg px-2 px-lg-2"
-                       href="{% url 'payments:payments' %}?next={{ request.path }}&success_modal=success-payment-modal&fail_modal=fail-payment-modal&s_t={% if request.user.is_authenticated and request.user.show_tickets or request.user.is_authenticated and request.user.low_price %}1{% else %}0{% endif %}"
+                       href="{% url 'payments:payments' %}?{% if '/accounts/' not in request.path and '/payments/' not in request.path %}next={{ request.path }}&{% endif %}success_modal=success-payment-modal&fail_modal=fail-payment-modal&s_t={% if request.user.is_authenticated and request.user.show_tickets or request.user.is_authenticated and request.user.low_price %}1{% else %}0{% endif %}"
+                       rel="nofollow"
                     >
                         {% if request.user.is_authenticated and request.user.show_tickets or request.user.is_authenticated and request.user.low_price %}
                             <i class="fas fa-ticket-alt"></i>{% else %}

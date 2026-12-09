@@ -25,7 +25,7 @@ from home.views import MovePostView, AorAddPostView, AorEditPostView, \
 from home.views import change_username, \
     LeFrancaisWagtailSitemap as WagtailSitemap
 from notifications import urls as notifications_api_urls
-from profiles.views import UserTopics, UserPosts
+from profiles.views import ForumUserView, UserTopics, UserPosts
 from pybb.views import ProfileEditView
 from search import views as search_views
 from tinkoff_merchant.urls import urlpatterns as tinkoff_urls
@@ -89,6 +89,8 @@ urlpatterns = [
     url(r'^comments/', include('django_comments_xtd.urls')),
 
     url(r'^forum/profile/edit/$', ProfileEditView.as_view(form_class=AORProfileForm), name='pybb:edit_profile'),
+    url(r'^forum/users/(?P<username>[^/]+)/$', ForumUserView.as_view(),
+        name='forum_user_profile'),
     url(r'^forum/users/(?P<username>[^/]+)/topics/$', UserTopics.as_view(),
         name='user_topics'),
     url(r'^forum/users/(?P<username>[^/]+)/posts/$', UserPosts.as_view(),

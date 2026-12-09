@@ -1,3 +1,4 @@
+import sys
 import traceback
 
 from django.core.exceptions import PermissionDenied
@@ -23,18 +24,23 @@ class Log500ErrorsMiddleware:
         exception_traceback = traceback.format_exception(
             type(exception), exception, tb
         )
-        user = getattr(request, 'user', None)
-        if user and getattr(user, 'is_authenticated', False):
-            user = user
-        else:
-            user = None
+        try:
+            user = getattr(request, 'user', None)
+            if user and getattr(user, 'is_authenticated', False):
+                user = user
+            else:
+                user = None
 
-        ExceptionLog.objects.create(
-            path=request.path,
-            value=exception_value,
-            type=exception_type,
-            traceback="\n".join(exception_traceback),
-            user=user,
-            request_params={'GET': dict(request.GET), 'POST': dict(request.POST)}
-        )
+            ExceptionLog.objects.create(
+                path=request.path,
+                value=exception_value,
+                type=exception_type,
+                traceback="\n".join(exception_traceback),
+                user=user,
+                request_params={'GET': dict(request.GET), 'POST': dict(request.POST)}
+            )
+        except Exception as log_exc:
+            sys.stderr.write(
+                'Log500ErrorsMiddleware failed to record ExceptionLog: %r\n' % (log_exc,)
+            )
         return None

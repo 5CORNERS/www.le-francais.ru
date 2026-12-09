@@ -630,6 +630,11 @@ LOGGING = {
             'level': 'DEBUG',
             'propagate': False
         },
+        'django': {
+            'handlers': ['console', 'mail_admins'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         'filelock': {
             'handlers': ['console'],
             'level': 'WARNING',

@@ -1,6 +1,8 @@
 from io import StringIO
+from unittest.mock import patch
 from django.core.exceptions import PermissionDenied
 from django.core.management import call_command
+from django.db import OperationalError
 from django.http import Http404
 from django.test import TestCase, RequestFactory, Client
 from log_errors.models import ExceptionLog
@@ -73,6 +75,34 @@ class Log500ErrorsMiddlewareTestCase(TestCase):
         last_log = ExceptionLog.objects.last()
         self.assertEqual(last_log.type, 'RuntimeError')
         self.assertIsNone(last_log.user)
+
+    def test_database_error_during_exception_logging_does_not_crash(self):
+        """If Postgres is unreachable, process_exception must swallow logging failures and return None."""
+        mw = Log500ErrorsMiddleware(lambda r: None)
+
+        req_create_fail = self.rf.get('/some-path/')
+        with patch(
+            'log_errors.middleware.ExceptionLog.objects.create',
+            side_effect=OperationalError('Connection refused'),
+        ):
+            try:
+                raise OperationalError('Connection refused')
+            except OperationalError as exc:
+                result = mw.process_exception(req_create_fail, exc)
+        self.assertIsNone(result)
+
+        class BrokenLazyUser(object):
+            @property
+            def is_authenticated(self):
+                raise OperationalError('Connection refused')
+
+        req_user_fail = self.rf.get('/some-path/')
+        req_user_fail.user = BrokenLazyUser()
+        try:
+            raise OperationalError('Connection refused')
+        except OperationalError as exc:
+            result = mw.process_exception(req_user_fail, exc)
+        self.assertIsNone(result)
 
 
 class ClearExceptionLogsCommandTestCase(TestCase):
