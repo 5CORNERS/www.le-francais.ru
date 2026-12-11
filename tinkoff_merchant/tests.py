@@ -67,3 +67,56 @@ class SSLVerificationTestCase(TestCase):
         self.assertIn('-----BEGIN CERTIFICATE-----', content)
         self.assertIn('-----END CERTIFICATE-----', content)
 
+
+
+class GetLogTestCase(TestCase):
+    def setUp(self):
+        self.superuser = User.objects.create_superuser(
+            username='admin_test', email='admin_test@example.com', password='password123'
+        )
+        self.client = Client()
+        self.client.force_login(self.superuser)
+
+    def _create_payment(self, order_id, payment_id, amount, dt, status='CONFIRMED'):
+        p = Payment.objects.create(
+            order_id=order_id,
+            payment_id=payment_id,
+            amount=amount,
+            status=status,
+            customer_key=str(self.superuser.pk)
+        )
+        receipt = Receipt.objects.create(payment=p, email='admin_test@example.com', taxation='usn_income')
+        ReceiptItem.objects.create(
+            receipt=receipt, name='Lesson', price=amount, quantity=1, amount=amount,
+            tax='none', category='lesson_ticket'
+        )
+        Payment.objects.filter(pk=p.pk).update(update_date=dt)
+        p.refresh_from_db()
+        return p
+
+    def test_get_log_annual_with_zero_month(self):
+        import datetime
+        from django.utils import timezone
+        tz = timezone.get_current_timezone()
+        dt1 = timezone.make_aware(datetime.datetime(2026, 3, 10, 12, 0), tz)
+        dt2 = timezone.make_aware(datetime.datetime(2026, 8, 15, 14, 0), tz)
+        dt3 = timezone.make_aware(datetime.datetime(2025, 8, 15, 14, 0), tz)
+
+        p1 = self._create_payment('ord-1', 'pay-1', 10000, dt1)
+        p2 = self._create_payment('ord-2', 'pay-2', 20000, dt2)
+        p3 = self._create_payment('ord-3', 'pay-3', 30000, dt3)
+
+        # Monthly check for month 03
+        resp_m = self.client.get(reverse('tinkoff_payment:get_log', args=['2026', '03']))
+        self.assertEqual(resp_m.status_code, 200)
+        self.assertEqual(len(resp_m.context['rows']), 1)
+        self.assertEqual(resp_m.context['total'], 100)
+
+        # Annual check for month 00
+        resp_y = self.client.get(reverse('tinkoff_payment:get_log', args=['2026', '00']))
+        self.assertEqual(resp_y.status_code, 200)
+        self.assertEqual(len(resp_y.context['rows']), 2)
+        self.assertEqual(resp_y.context['total'], 300)
+        self.assertEqual(resp_y.context['year'], 2026)
+        self.assertEqual(resp_y.context['month'], 0)
+        self.assertContains(resp_y, 'Tinkoff Log 2026 00')

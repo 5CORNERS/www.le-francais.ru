@@ -1,5 +1,5 @@
 import json
-from calendar import monthrange
+from calendar import monthrange, isleap
 
 import tabulate
 from django.contrib.auth.decorators import user_passes_test
@@ -58,17 +58,21 @@ class Notification(View):
 
 
 @user_passes_test(lambda u: u.is_superuser)
-def get_log(request:HttpRequest, year, month):
+def get_log(request: HttpRequest, year, month):
     year = int(year)
     month = int(month)
-    payments = list(Payment.objects.select_related('receipt').filter(
-        Q(status='CONFIRMED') | Q(status='AUTHORIZED'), update_date__year=year, update_date__month=month).order_by('update_date'))
+    filters = {'update_date__year': year}
+    if month != 0:
+        filters['update_date__month'] = month
+    payments = list(Payment.objects.select_related('receipt', '_user').prefetch_related('receipt__receiptitem_set').filter(
+        Q(status='CONFIRMED') | Q(status='AUTHORIZED'), **filters).order_by('update_date'))
     header = (
-        'DATE','SUM','BANK','TYPE','LESSON','EMAIL', 'username',
+        'DATE', 'SUM', 'BANK', 'TYPE', 'LESSON', 'EMAIL', 'username',
         'recurrent',
         'country',
         'city'
     )
+    now = timezone.now()
     today_income = 0
     total_income = 0
     rows = []
@@ -86,24 +90,47 @@ def get_log(request:HttpRequest, year, month):
                 p.user.country_name if p.user else 'n/a',
                 p.user.city if p.user else 'n/a'
             ))
-        total_income += int(p.amount/100)
-        if p.update_date.day == timezone.now().day:
-            today_income += int(p.amount/100)
+        total_income += int(p.amount / 100)
+        if (
+            p.update_date.year == now.year
+            and p.update_date.month == now.month
+            and p.update_date.day == now.day
+        ):
+            today_income += int(p.amount / 100)
     # s = tabulate.tabulate(s, headers='firstrow')
     # s += f'\n----------------------------\n'
     # s += f'Today Income: {today_income}\n'
     # s += f'Total Income: {total_income}\n'
     # s += f'Average Daily: {total_income/timezone.now().day}'
-    if timezone.now().month == month and timezone.now().year == year:
-        average_daily_income = total_income / timezone.now().day
+    average_monthly_income = None
+    if month == 0:
+        if now.year == year:
+            days = now.timetuple().tm_yday
+            months = now.month
+        else:
+            days = 366 if isleap(year) else 365
+            months = 12
+        average_daily_income = total_income / days if days else 0
+        average_monthly_income = total_income / months if months else 0
     else:
-        average_daily_income = total_income / monthrange(year, month)[1]
-    return render(request, 'tinkoff/log.html', {
-        'header': header, 'rows': rows, 'today': today_income,
+        if now.month == month and now.year == year:
+            average_daily_income = total_income / now.day
+        else:
+            average_daily_income = total_income / monthrange(year, month)[1]
+
+    context = {
+        'header': header,
+        'rows': rows,
+        'today': today_income,
         'total': total_income,
         'average_daily': average_daily_income,
-        'year': year, 'month': month
-    })
+        'year': year,
+        'month': month
+    }
+    if average_monthly_income is not None:
+        context['average_monthly'] = average_monthly_income
+
+    return render(request, 'tinkoff/log.html', context)
 
 
 def redirect_to_payment(request, uuid):

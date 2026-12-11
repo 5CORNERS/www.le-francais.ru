@@ -321,32 +321,6 @@
   .badge-dirty { background: #fff3cd; color: #856404; }
   .badge-saved { background: #d1e7dd; color: #0f5132; }
 
-  /* Hotkeys info bar */
-  .hotkeys-banner {
-    display: flex;
-    gap: 18px;
-    font-size: 13px;
-    color: #495057;
-    background: #f8f9fa;
-    border: 1px dashed #ced4da;
-    border-radius: 6px;
-    padding: 8px 16px;
-    margin-bottom: 20px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .kbd-key {
-    background: #fff;
-    border: 1px solid #adb5bd;
-    border-radius: 3px;
-    box-shadow: 0 1px 0 rgba(0,0,0,0.2);
-    padding: 2px 6px;
-    font-family: monospace;
-    font-size: 12px;
-    color: #212529;
-    font-weight: bold;
-  }
-
   /* Exercises list container */
   .exercises-stream {
     display: flex;
@@ -644,6 +618,10 @@
   }
 
   /* Lists inside live preview */
+  .la-modal-content ol > br, .la-modal-content ul > br,
+  .la-heading-content ol > br, .la-heading-content ul > br {
+    display: none !important;
+  }
   .la-modal-content ul, .la-modal-content ol,
   .la-heading-content ul, .la-heading-content ol {
     text-align: left;
@@ -805,10 +783,10 @@
 
   /* Interactive Runner Modal Dialog */
   dialog#exerciseRunnerModal {
-    width: 92vw;
-    max-width: 1280px;
-    height: 90vh;
-    max-height: 920px;
+    width: 96vw;
+    max-width: 1360px;
+    height: 92vh;
+    max-height: 960px;
     padding: 0;
     border: 1px solid #ced4da;
     border-radius: 10px;
@@ -936,6 +914,127 @@
     pointer-events: none;
     transition: opacity 0.2s ease;
   }
+
+  /* Pagination mode switch & List pagination controls */
+  .pagination-mode-switch {
+    display: inline-flex;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #0d6efd;
+  }
+  .mode-btn {
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #ffffff;
+    color: #0d6efd;
+    border: none;
+    transition: all 0.15s ease;
+  }
+  .mode-btn:first-child {
+    border-right: 1px solid #0d6efd;
+  }
+  .mode-btn.active, .mode-btn.is-active {
+    background: #0d6efd;
+    color: #ffffff;
+  }
+  .btn-page-nav, .btn-lesson-nav {
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid #ced4da;
+    background: #ffffff;
+    border-radius: 5px;
+    cursor: pointer;
+    color: #495057;
+    transition: all 0.1s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+  }
+  .btn-page-nav:hover:not(:disabled), .btn-lesson-nav:hover:not(:disabled) {
+    background: #e9ecef;
+    color: #212529;
+  }
+  .btn-page-nav:disabled, .btn-lesson-nav:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Responsive Device Switcher in Runner Modal */
+  .device-switcher {
+    display: inline-flex;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #f8f9fa;
+  }
+  .device-btn {
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: #495057;
+    cursor: pointer;
+    border-right: 1px solid #ced4da;
+    transition: all 0.15s ease;
+  }
+  .device-btn:last-child {
+    border-right: none;
+  }
+  .device-btn:hover {
+    background: #e9ecef;
+  }
+  .device-btn.active, .device-btn.is-active {
+    background: #0d6efd;
+    color: #ffffff;
+  }
+
+  /* Runner Frame Container & Device Presets */
+  .runner-frame-container {
+    width: 100%;
+    height: 100%;
+    margin: 0 auto;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+  .runner-frame-container.mode-pc { width: 1253px; max-width: 100%; }
+  .runner-frame-container.mode-tablet { width: 813px; max-width: 100%; }
+  .runner-frame-container.mode-mobile { width: 375px; max-width: 100%; }
+  .runner-frame-container.mode-adaptive { width: 100%; }
+
+  .nbsp-badge {
+    background: #e7f1ff;
+    color: #0b5ed7;
+    border: 1px solid #b6d4fe;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 10px;
+    margin-left: 6px;
+    display: inline-block;
+  }
+
+  /* Visual highlight of non-breaking spaces U+00A0 */
+  .nbsp-highlight {
+    background-color: rgba(13, 110, 253, 0.22) !important;
+    border-bottom: 2px solid #0d6efd !important;
+    border-radius: 2px !important;
+    box-shadow: 0 0 0 1px rgba(13, 110, 253, 0.3) !important;
+    display: inline !important;
+    padding: 0 1px !important;
+  }
+
   @keyframes runnerSpin {
     to { transform: rotate(360deg); }
   }
@@ -977,81 +1076,107 @@
     </div>
 
     <div class="controls-group" style="flex: 1 1 100%;">
-      <label style="font-weight: bold; font-size: 14px; margin-bottom: 0;">Урок:</label>
-      <div class="custom-select-wrapper" id="lessonDropdownWrapper">
-        <button type="button" class="custom-select-trigger lesson-select" id="lessonDropdownBtn" onclick="toggleDropdown('lessonDropdown')">
-          <span id="lessonDropdownLabel">
-            {% for l in lessons %}{% if l.lesson == current_lesson %}Урок {{ l.lesson }} ({{ l.count }} упр.){% endif %}{% endfor %}
-          </span>
-          <span class="custom-select-arrow">▼</span>
+      <!-- Mode Switcher: By Lesson / By List -->
+      <div class="pagination-mode-switch">
+        <button type="button" class="mode-btn {% if current_mode != 'list' %}is-active{% endif %}" id="btnModeLesson" onclick="switchPaginationMode('lesson')" title="Просмотр упражнений конкретного урока">
+          📖 По урокам
         </button>
-        <div class="custom-select-menu" id="lessonDropdownMenu">
-          <div style="padding: 6px 12px; border-bottom: 1px solid #dee2e6; background: #f8f9fa;">
-            <label style="margin: 0; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #495057;">
-              <input type="checkbox" id="filterLessonsWithSuggsOnly" onchange="toggleLessonDropdownFilter(this.checked)" style="margin: 0; cursor: pointer;">
-              <span>Только уроки с правками</span>
-            </label>
+        <button type="button" class="mode-btn {% if current_mode == 'list' %}is-active{% endif %}" id="btnModeList" onclick="switchPaginationMode('list')" title="Сплошной постраничный список полей">
+          📄 По списку
+        </button>
+      </div>
+
+      <!-- Lesson Controls (visible in 'lesson' mode) -->
+      <div class="lesson-controls-wrapper" id="lessonControlsWrapper" style="display: {% if current_mode == 'list' %}none{% else %}inline-flex{% endif %}; align-items: center; gap: 6px;">
+        <label style="font-weight: bold; font-size: 14px; margin-bottom: 0;">Урок:</label>
+        <div class="custom-select-wrapper" id="lessonDropdownWrapper">
+          <button type="button" class="custom-select-trigger lesson-select" id="lessonDropdownBtn" onclick="toggleDropdown('lessonDropdown')">
+            <span id="lessonDropdownLabel">
+              {% for l in lessons %}{% if l.lesson|stringformat:"s" == current_lesson|stringformat:"s" %}Урок {{ l.lesson }} ({{ l.count }} упр.){% endif %}{% endfor %}
+            </span>
+            <span class="custom-select-arrow">▼</span>
+          </button>
+          <div class="custom-select-menu" id="lessonDropdownMenu">
+            <div style="padding: 6px 12px; border-bottom: 1px solid #dee2e6; background: #f8f9fa;">
+              <label style="margin: 0; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #495057;">
+                <input type="checkbox" id="filterLessonsWithSuggsOnly" onchange="toggleLessonDropdownFilter(this.checked)" style="margin: 0; cursor: pointer;">
+                <span>Только уроки с правками</span>
+              </label>
+            </div>
+            {% for l in lessons %}
+              <div class="custom-select-item {% if l.lesson|stringformat:"s" == current_lesson|stringformat:"s" %}is-current{% endif %} {% if l.sugg_count %}has-sugg-item{% endif %}"
+                   id="lesson-item-{{ l.lesson }}"
+                   data-value="{{ l.lesson }}"
+                   data-has-sugg="{% if l.sugg_count %}1{% else %}0{% endif %}"
+                   onclick="selectCustomLesson('{{ l.lesson }}')">
+                <span class="item-text">
+                  Урок {{ l.lesson }} ({{ l.count }} упр.)
+                  {% if l.sugg_count %}
+                    <span class="lesson-sugg-pill" title="{{ l.sugg_count }} предложений правок">✨ {{ l.sugg_count }}</span>
+                  {% endif %}
+                </span>
+                <span class="item-check">✓</span>
+              </div>
+            {% endfor %}
           </div>
+        </div>
+
+        <!-- Hidden native select for DOM compatibility -->
+        <select id="lessonSelector" style="display:none;" onchange="changeLessonSelection(this.value)">
           {% for l in lessons %}
-            <div class="custom-select-item {% if l.lesson == current_lesson %}is-current{% endif %} {% if l.sugg_count %}has-sugg-item{% endif %}"
-                 id="lesson-item-{{ l.lesson }}"
-                 data-value="{{ l.lesson }}"
-                 data-has-sugg="{% if l.sugg_count %}1{% else %}0{% endif %}"
-                 onclick="selectCustomLesson('{{ l.lesson }}')">
-              <span class="item-text">
-                Урок {{ l.lesson }} ({{ l.count }} упр.)
-                {% if l.sugg_count %}
-                  <span class="lesson-sugg-pill" title="{{ l.sugg_count }} предложений правок">✨ {{ l.sugg_count }}</span>
-                {% endif %}
-              </span>
-              <span class="item-check">✓</span>
-            </div>
+            <option value="{{ l.lesson }}" {% if l.lesson|stringformat:"s" == current_lesson|stringformat:"s" %}selected{% endif %}>
+              Урок {{ l.lesson }} ({{ l.count }} упр.)
+            </option>
           {% endfor %}
-        </div>
+        </select>
+
+        <button type="button" class="btn-lesson-nav" id="btnPrevLesson" onclick="stepLesson(-1)" title="Предыдущий урок">◀</button>
+        <button type="button" class="btn-lesson-nav" id="btnNextLesson" onclick="stepLesson(1)" title="Следующий урок">▶</button>
+
+        <span class="status-badge badge-clean" id="lessonExerciseCountBadge">Всего: {{ exercises|length }}</span>
       </div>
 
-      <!-- Hidden native select for DOM compatibility -->
-      <select id="lessonSelector" style="display:none;" onchange="changeLessonSelection(this.value)">
-        {% for l in lessons %}
-          <option value="{{ l.lesson }}" {% if l.lesson == current_lesson %}selected{% endif %}>
-            Урок {{ l.lesson }} ({{ l.count }} упр.)
-          </option>
-        {% endfor %}
-      </select>
+      <!-- List Pagination Controls (visible in 'list' mode) -->
+      <div class="list-pagination-wrapper" id="listPaginationWrapper" style="display: {% if current_mode == 'list' %}inline-flex{% else %}none{% endif %}; align-items: center; gap: 6px;">
+        <button type="button" class="btn-page-nav" id="btnFirstPage" onclick="changeListPage(1)" title="Первая страница">⏮</button>
+        <button type="button" class="btn-page-nav" id="btnPrevPage" onclick="changeListPage(currentListPage - 1)" title="Предыдущая страница">◀</button>
 
-      <label style="font-weight: bold; font-size: 14px; margin-bottom: 0;">Упражнение:</label>
-      <div class="custom-select-wrapper" id="exerciseDropdownWrapper">
-        <button type="button" class="custom-select-trigger exercise-select" id="exerciseDropdownBtn" onclick="toggleDropdown('exerciseDropdown')">
-          <span id="exerciseDropdownLabel">
-            {% if exercises %}{{ exercises.0.num_display }} ({{ exercises.0.app_id }}){% else %}—{% endif %}
-          </span>
-          <span class="custom-select-arrow">▼</span>
-        </button>
-        <div class="custom-select-menu" id="exerciseDropdownMenu">
-          {% for ex in exercises %}
-            <div class="custom-select-item {% if forloop.first %}is-current{% endif %}"
-                 id="ex-item-{{ ex.app_id }}"
-                 data-value="{{ ex.app_id }}"
-                 onclick="selectCustomExercise('{{ ex.app_id }}')">
-              <span class="item-text">{{ ex.num_display }} ({{ ex.app_id }})</span>
-              <span class="item-check">✓</span>
-            </div>
-          {% endfor %}
-        </div>
+        <span style="font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px;">
+          Стр.
+          <input type="number" id="pageNumberInput" min="1" max="{% if pagination_data %}{{ pagination_data.total_pages }}{% else %}1{% endif %}" value="{% if pagination_data %}{{ pagination_data.page }}{% else %}1{% endif %}" onchange="changeListPage(parseInt(this.value, 10))" style="width: 44px; padding: 3px 6px; text-align: center; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px;">
+          из <span id="totalPagesCount" style="font-weight: 700;">{% if pagination_data %}{{ pagination_data.total_pages }}{% else %}1{% endif %}</span>
+        </span>
+
+        <button type="button" class="btn-page-nav" id="btnNextPage" onclick="changeListPage(currentListPage + 1)" title="Следующая страница">▶</button>
+        <button type="button" class="btn-page-nav" id="btnLastPage" onclick="changeListPage(totalListPages)" title="Последняя страница">⏭</button>
+
+        <span class="status-badge badge-clean" id="listTotalBadge">Всего: {% if pagination_data %}{{ pagination_data.total_items }}{% else %}0{% endif %}</span>
+
+        <label style="font-size: 12px; margin: 0 0 0 6px; display: inline-flex; align-items: center; gap: 4px; color: #495057;">
+          По:
+          <select id="pageSizeSelect" onchange="changePageSize(this.value)" style="padding: 3px 6px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12px; background: #fff;">
+            <option value="10">10</option>
+            <option value="20" {% if not pagination_data or pagination_data.page_size == 20 %}selected{% endif %}>20</option>
+            <option value="50" {% if pagination_data and pagination_data.page_size == 50 %}selected{% endif %}>50</option>
+            <option value="100" {% if pagination_data and pagination_data.page_size == 100 %}selected{% endif %}>100</option>
+          </select>
+        </label>
       </div>
-      <!-- Hidden native select for DOM compatibility -->
-      <select id="exerciseSelector" style="display:none;" onchange="jumpToExercise(this.value)">
-        {% for ex in exercises %}
-          <option value="{{ ex.app_id }}">
-            {{ ex.num_display }} ({{ ex.app_id }})
-          </option>
-        {% endfor %}
-      </select>
 
-      <span class="status-badge badge-clean" id="lessonExerciseCountBadge">Всего: {{ exercises|length }}</span>
+      <!-- Search Input Filter -->
+      <div style="position: relative; display: inline-flex; align-items: center;">
+        <input type="text" id="searchInput" placeholder="🔍 Поиск..." value="{{ request.GET.q|default:'' }}" oninput="handleSearchInputDebounced(this.value)" style="padding: 6px 26px 6px 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 13px; width: 150px; background: #fff;" title="Поиск подстроки в тексте упражнений">
+        <button type="button" id="btnClearSearch" onclick="clearSearch()" style="position: absolute; right: 6px; border: none; background: none; color: #adb5bd; cursor: pointer; display: {% if request.GET.q %}block{% else %}none{% endif %}; font-size: 12px;" title="Очистить поиск">✕</button>
+      </div>
 
-      <!-- Always visible filter checkbox with count -->
-      <label id="filterSuggWrapper" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:600; margin:0 4px 0 6px; user-select:none; background:#f0f7ff; border:1px solid #b6d4fe; border-radius:6px; padding:6px 10px; color:#0b5ed7;">
+      <!-- Filter: Hide Empty Fields (Checked by default) -->
+      <label id="filterHideEmptyWrapper" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:600; margin:0 4px; user-select:none; background:#f8f9fa; border:1px solid #ced4da; border-radius:6px; padding:6px 10px; color:#495057;" title="Не показывать упражнения с пустым значением выбранного поля">
+        <input type="checkbox" id="hideEmptyCheckbox" {% if non_empty %}checked{% endif %} onchange="toggleHideEmptyFilter(this.checked)" style="cursor:pointer; margin:0;">
+        <span>Не показывать пустые</span>
+      </label>
+
+      <!-- Filter: Only with AI suggestions -->
+      <label id="filterSuggWrapper" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; font-weight:600; margin:0 4px; user-select:none; background:#f0f7ff; border:1px solid #b6d4fe; border-radius:6px; padding:6px 10px; color:#0b5ed7;">
         <input type="checkbox" id="onlySuggestionsCheckbox" onchange="toggleOnlySuggestionsFilter(this.checked)" style="cursor:pointer; margin:0;">
         <span>Только с правками</span>
         <span class="badge" id="suggTotalBadge" style="background:#0d6efd; color:#fff; border-radius:10px; padding:2px 7px; font-size:11px;">0</span>
@@ -1080,17 +1205,6 @@
     </div>
   </div>
 
-  <!-- Hotkeys summary -->
-  <div class="hotkeys-banner">
-    <span>💡 <b>Горячие клавиши (RU и EN):</b></span>
-    <span><span class="kbd-key">Ctrl</span> + <span class="kbd-key">B</span> жирный</span>
-    <span><span class="kbd-key">Ctrl</span> + <span class="kbd-key">I</span> курсив</span>
-    <span><span class="kbd-key">Ctrl</span> + <span class="kbd-key">U</span> подчёркивание</span>
-    <span><span class="kbd-key">Ctrl</span> + <span class="kbd-key">Shift</span> + <span class="kbd-key">B</span> оранжевый курсив полужирный</span>
-    <span><span class="kbd-key">Ctrl</span> + <span class="kbd-key">S</span> сохранить упражнение</span>
-    <span style="margin-left: auto; color: #198754; font-size: 12px; font-weight: 500;">Синхронизация с files.le-francais.ru активна ✓</span>
-  </div>
-
   <!-- Exercises Container -->
   <div class="exercises-stream" id="exercisesStream">
     <!-- Populated by JavaScript below -->
@@ -1101,6 +1215,21 @@
     <div class="runner-modal-header">
       <h3 class="runner-modal-title" id="runnerModalTitle">Запуск упражнения</h3>
       <div class="runner-modal-actions">
+        <!-- Responsive Device Switcher -->
+        <div class="device-switcher" id="deviceSwitcher">
+          <button type="button" class="device-btn is-active" id="devBtn-adaptive" onclick="setRunnerDeviceMode('adaptive')" title="Адаптивная ширина контейнера (100%)">
+            ↔️ 100%
+          </button>
+          <button type="button" class="device-btn" id="devBtn-pc" onclick="setRunnerDeviceMode('pc')" title="Ширина ПК (1253px)">
+            🖥️ ПК (1253px)
+          </button>
+          <button type="button" class="device-btn" id="devBtn-tablet" onclick="setRunnerDeviceMode('tablet')" title="Средний монитор / планшет (813px)">
+            💻 813px
+          </button>
+          <button type="button" class="device-btn" id="devBtn-mobile" onclick="setRunnerDeviceMode('mobile')" title="Мобильный экран (375px)">
+            📱 375px
+          </button>
+        </div>
         <button type="button" class="runner-btn-reload" onclick="reloadModalIframe()" title="Перезагрузить упражнение (полезно после сохранения правок)">
           <span>⟳</span> Обновить
         </button>
@@ -1116,18 +1245,20 @@
       <span>⚠️ <b>Внимание:</b> в редакторе есть несохранённые правки этого упражнения. Нажмите <b>«Сохранить»</b> в карточке и затем <b>«⟳ Обновить»</b> здесь, чтобы увидеть их в интерактиве.</span>
     </div>
     <div class="runner-modal-body">
-      <div class="runner-loading-indicator" id="runnerLoadingIndicator">
-        <div style="width: 38px; height: 38px; border: 3px solid #ced4da; border-top-color: #0d6efd; border-radius: 50%; animation: runnerSpin 0.8s linear infinite;"></div>
-        <div>Загрузка упражнения...</div>
+      <div class="runner-frame-container" id="runnerFrameContainer">
+        <div class="runner-loading-indicator" id="runnerLoadingIndicator">
+          <div style="width: 38px; height: 38px; border: 3px solid #ced4da; border-top-color: #0d6efd; border-radius: 50%; animation: runnerSpin 0.8s linear infinite;"></div>
+          <div>Загрузка упражнения...</div>
+        </div>
+        <iframe class="runner-iframe" id="runnerIframe" allow="autoplay; fullscreen" onload="handleIframeLoaded()" src="about:blank"></iframe>
       </div>
-      <iframe class="runner-iframe" id="runnerIframe" allow="autoplay; fullscreen" onload="handleIframeLoaded()" src="about:blank"></iframe>
     </div>
   </dialog>
 </div>
 
 <script>
   // Initial data serialized from Django view
-  const currentExercises = {{ exercises_json|safe }};
+  let currentExercises = {{ exercises_json|safe }};
 
   const validFields = ['tasktext', 'titel', 'untertitel', 'helptext', 'feedback', 'all_suggestions'];
   const serverField = '{{ current_field|default:"" }}';
@@ -1137,8 +1268,19 @@
   let currentField = (validFields.includes(serverField)) ? serverField :
                      (validFields.includes(storedField) ? storedField : 'tasktext');
 
-  const currentLesson = {{ current_lesson }};
+  const currentLesson = {{ current_lesson_json|default:"1"|safe }};
   const lessonsWithSuggs = {{ lessons_with_sugg_json|default:"[]"|safe }};
+  const allLessonValues = [{% for l in lessons %}"{{ l.lesson }}",{% endfor %}];
+
+  // Dual pagination & search state
+  let currentMode = '{{ current_mode|default:"lesson" }}';
+  let currentListPage = {% if pagination_data %}{{ pagination_data.page }}{% else %}1{% endif %};
+  let totalListPages = {% if pagination_data %}{{ pagination_data.total_pages }}{% else %}1{% endif %};
+  let currentListPageSize = {% if pagination_data %}{{ pagination_data.page_size }}{% else %}20{% endif %};
+  let totalListItems = {% if pagination_data %}{{ pagination_data.total_items }}{% else %}0{% endif %};
+  let filterHideEmpty = {{ non_empty|yesno:"true,false" }};
+  let currentSearchQuery = '{{ request.GET.q|default:""|escapejs }}';
+  let isFetchingList = false;
 
   const fieldLabels = {
     'tasktext': 'Задание',
@@ -1153,19 +1295,19 @@
   const store = {};
 
   function initStore() {
+    if (!currentExercises) return;
     currentExercises.forEach(ex => {
-      store[ex.app_id] = {
-        tasktext: ex.tasktext || '',
-        titel: ex.titel || '',
-        untertitel: ex.untertitel || '',
-        helptext: ex.helptext || '',
-        feedback: ex.feedback || '',
-        orig_tasktext: ex.tasktext || '',
-        orig_titel: ex.titel || '',
-        orig_untertitel: ex.untertitel || '',
-        orig_helptext: ex.helptext || '',
-        orig_feedback: ex.feedback || ''
-      };
+      if (!store[ex.app_id]) {
+        store[ex.app_id] = {};
+      }
+      ['tasktext', 'titel', 'untertitel', 'helptext', 'feedback'].forEach(f => {
+        if (store[ex.app_id][f] === undefined) {
+          store[ex.app_id][f] = ex[f] || '';
+        }
+        if (store[ex.app_id]['orig_' + f] === undefined) {
+          store[ex.app_id]['orig_' + f] = ex[f] || '';
+        }
+      });
     });
   }
 
@@ -1178,7 +1320,11 @@
     const tabEl = document.getElementById(`tab-${field}`);
     if (tabEl) tabEl.classList.add('active');
 
-    renderExercises();
+    if (currentMode === 'list') {
+      fetchListPage({ field: currentField, page: 1 });
+    } else {
+      renderExercises();
+    }
   }
 
   let filterOnlySuggestions = false;
@@ -1186,6 +1332,175 @@
   function toggleOnlySuggestionsFilter(checked) {
     filterOnlySuggestions = !!checked;
     renderExercises();
+  }
+
+  function toggleHideEmptyFilter(checked) {
+    filterHideEmpty = !!checked;
+    if (currentMode === 'list') {
+      fetchListPage({ page: 1, hideEmpty: filterHideEmpty });
+    } else {
+      renderExercises();
+    }
+  }
+
+  function switchPaginationMode(mode) {
+    if (mode === currentMode) return;
+    const pending = getPendingChanges();
+    if (pending.length > 0) {
+      if (!confirm(`У вас есть несохранённые изменения (${pending.length}). При переключении режима они могут быть потеряны. Продолжить?`)) {
+        return;
+      }
+    }
+
+    currentMode = mode;
+    const btnLesson = document.getElementById('btnModeLesson');
+    const btnList = document.getElementById('btnModeList');
+    if (btnLesson) btnLesson.classList.toggle('is-active', mode === 'lesson');
+    if (btnList) btnList.classList.toggle('is-active', mode === 'list');
+
+    const lessonWrapper = document.getElementById('lessonControlsWrapper');
+    const listWrapper = document.getElementById('listPaginationWrapper');
+
+    if (mode === 'lesson') {
+      if (lessonWrapper) lessonWrapper.style.display = 'inline-flex';
+      if (listWrapper) listWrapper.style.display = 'none';
+      window.location.href = `{% url 'custom_user:exercise_texts_editor' %}?lesson=${encodeURIComponent(currentLesson)}&field=${currentField}&mode=lesson`;
+    } else {
+      if (lessonWrapper) lessonWrapper.style.display = 'none';
+      if (listWrapper) listWrapper.style.display = 'inline-flex';
+      fetchListPage({ page: 1, field: currentField, hideEmpty: filterHideEmpty });
+    }
+  }
+
+  function fetchListPage(opts) {
+    opts = opts || {};
+    if (isFetchingList) return;
+    isFetchingList = true;
+
+    const targetPage = opts.page !== undefined ? opts.page : currentListPage;
+    const targetField = opts.field !== undefined ? opts.field : currentField;
+    const targetPageSize = opts.pageSize !== undefined ? opts.pageSize : currentListPageSize;
+    const targetHideEmpty = opts.hideEmpty !== undefined ? opts.hideEmpty : filterHideEmpty;
+    const targetQuery = opts.query !== undefined ? opts.query : currentSearchQuery;
+
+    const stream = document.getElementById('exercisesStream');
+    if (stream) stream.style.opacity = '0.4';
+
+    const params = new URLSearchParams();
+    params.set('mode', 'list');
+    params.set('field', targetField);
+    params.set('page', targetPage);
+    params.set('page_size', targetPageSize);
+    params.set('non_empty', targetHideEmpty ? '1' : '0');
+    if (targetQuery) params.set('q', targetQuery);
+    params.set('format', 'json');
+
+    fetch(`{% url 'custom_user:exercise_texts_editor' %}?${params.toString()}`, {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(r => r.json())
+    .then(data => {
+      isFetchingList = false;
+      if (stream) stream.style.opacity = '1';
+      if (data.status === 'ok') {
+        currentExercises = data.exercises;
+        if (data.pagination) {
+          currentListPage = data.pagination.page;
+          totalListPages = data.pagination.total_pages;
+          totalListItems = data.pagination.total_items;
+          currentListPageSize = data.pagination.page_size;
+        }
+        initStore();
+        updateListPaginationUI();
+        renderExercises();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        const cleanParams = new URLSearchParams();
+        cleanParams.set('mode', 'list');
+        cleanParams.set('field', targetField);
+        cleanParams.set('page', currentListPage);
+        cleanParams.set('page_size', currentListPageSize);
+        cleanParams.set('non_empty', targetHideEmpty ? '1' : '0');
+        if (targetQuery) cleanParams.set('q', targetQuery);
+        history.pushState(null, '', `?${cleanParams.toString()}`);
+      }
+    })
+    .catch(err => {
+      isFetchingList = false;
+      if (stream) stream.style.opacity = '1';
+      console.error("Error fetching exercises list:", err);
+      alert("Ошибка загрузки списка упражнений: " + err);
+    });
+  }
+
+  function updateListPaginationUI() {
+    const pageInput = document.getElementById('pageNumberInput');
+    const totalPagesEl = document.getElementById('totalPagesCount');
+    const totalBadgeEl = document.getElementById('listTotalBadge');
+    const btnFirst = document.getElementById('btnFirstPage');
+    const btnPrev = document.getElementById('btnPrevPage');
+    const btnNext = document.getElementById('btnNextPage');
+    const btnLast = document.getElementById('btnLastPage');
+
+    if (pageInput) {
+      pageInput.value = currentListPage;
+      pageInput.max = totalListPages;
+    }
+    if (totalPagesEl) totalPagesEl.innerText = totalListPages;
+    if (totalBadgeEl) totalBadgeEl.innerText = `Всего: ${totalListItems}`;
+
+    if (btnFirst) btnFirst.disabled = (currentListPage <= 1);
+    if (btnPrev) btnPrev.disabled = (currentListPage <= 1);
+    if (btnNext) btnNext.disabled = (currentListPage >= totalListPages);
+    if (btnLast) btnLast.disabled = (currentListPage >= totalListPages);
+  }
+
+  function changeListPage(page) {
+    if (isNaN(page) || page < 1) page = 1;
+    if (page > totalListPages) page = totalListPages;
+    if (page === currentListPage) return;
+    fetchListPage({ page: page });
+  }
+
+  function changePageSize(size) {
+    const sz = parseInt(size, 10);
+    if (isNaN(sz) || sz <= 0) return;
+    currentListPageSize = sz;
+    fetchListPage({ page: 1, pageSize: sz });
+  }
+
+  function stepLesson(delta) {
+    const curStr = String(currentLesson);
+    const idx = allLessonValues.indexOf(curStr);
+    if (idx === -1) return;
+    const nextIdx = idx + delta;
+    if (nextIdx >= 0 && nextIdx < allLessonValues.length) {
+      changeLessonSelection(allLessonValues[nextIdx]);
+    }
+  }
+
+  let searchDebounceTimer = null;
+  function handleSearchInputDebounced(val) {
+    currentSearchQuery = val ? val.trim() : '';
+    const btnClear = document.getElementById('btnClearSearch');
+    if (btnClear) btnClear.style.display = val ? 'block' : 'none';
+
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      if (currentMode === 'list') {
+        fetchListPage({ query: currentSearchQuery, page: 1 });
+      } else {
+        renderExercises();
+      }
+    }, 300);
+  }
+
+  function clearSearch() {
+    const input = document.getElementById('searchInput');
+    if (input) input.value = '';
+    handleSearchInputDebounced('');
   }
 
   function jumpToAdjacentLessonWithSuggestions(direction) {
@@ -1199,18 +1514,20 @@
       alert("Нет уроков с нерассмотренными предложениями.");
       return;
     }
+    const strSuggs = lessonsWithSuggs.map(String);
+    const curStr = String(currentLesson);
+    const curIdx = allLessonValues.indexOf(curStr);
     let target = null;
     if (direction > 0) {
-      target = lessonsWithSuggs.find(les => les > currentLesson);
-      if (!target) target = lessonsWithSuggs[0];
+      target = allLessonValues.slice(curIdx + 1).find(l => strSuggs.includes(l));
+      if (!target) target = strSuggs[0];
     } else {
-      const reversed = [...lessonsWithSuggs].reverse();
-      target = reversed.find(les => les < currentLesson);
-      if (!target) target = lessonsWithSuggs[lessonsWithSuggs.length - 1];
+      target = allLessonValues.slice(0, curIdx).reverse().find(l => strSuggs.includes(l));
+      if (!target) target = strSuggs[strSuggs.length - 1];
     }
-    if (target && target !== currentLesson) {
-      window.location.href = `?lesson=${target}&field=${currentField}`;
-    } else if (target === currentLesson) {
+    if (target && target !== curStr) {
+      window.location.href = `?lesson=${encodeURIComponent(target)}&field=${currentField}`;
+    } else if (target === curStr) {
       alert("Вы находитесь на единственном уроке с нерассмотренными правками.");
     }
   }
@@ -1234,7 +1551,11 @@
         ['tasktext', 'titel', 'untertitel', 'helptext', 'feedback'].forEach(f => {
           const s = ex.suggestions && ex.suggestions[f];
           const dis = store[ex.app_id] && store[ex.app_id]['dismissed_' + f];
-          if (s && !dis) {
+          const app = store[ex.app_id] && store[ex.app_id]['applied_' + f];
+          const curVal = store[ex.app_id] ? (store[ex.app_id][f] || '') : '';
+          const exact = (curVal.trim() === (s ? s.suggested.trim() : ''));
+          const isApp = (app && curVal !== (s ? s.original : '')) || exact;
+          if (s && !dis && !isApp) {
             counts[f]++;
             counts.total++;
           }
@@ -1291,6 +1612,71 @@
     }
   }
 
+  function highlightNbspInHtml(html) {
+    if (!html) return '';
+    return html.replace(/\u00A0/g, '<span class="nbsp-highlight" title="Неразрывный пробел (&nbsp; / \\u00A0)">\u00A0</span>');
+  }
+
+  function insertNbspChar(appId, field) {
+    const { ta } = getEditorElements(appId, field);
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const val = ta.value;
+    const nbsp = '\u00A0';
+    ta.value = val.substring(0, start) + nbsp + val.substring(end);
+    ta.selectionStart = ta.selectionEnd = start + 1;
+    ta.focus();
+    handleEditorInput(appId, field);
+  }
+
+  function applyFlexBlockWrap(appId, field) {
+    const { ta } = getEditorElements(appId, field);
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const val = ta.value;
+    const sel = val.substring(start, end);
+
+    let prompt = '';
+    let answer = '';
+
+    if (sel.trim().length === 0) {
+      prompt = "Пример задания →";
+      answer = "Решение";
+    } else {
+      const rawLines = sel.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (rawLines.length >= 2) {
+        let l1 = rawLines[0];
+        let l2 = rawLines.slice(1).join(' ').trim();
+        if (l2.startsWith('→') || l2.startsWith('->')) {
+          l2 = l2.replace(/^-(>|&gt;)\s*|^→\s*/, '').trim();
+        }
+        if (!l1.endsWith('→') && !l1.endsWith('->') && !l1.endsWith('&rarr;')) {
+          l1 += ' →';
+        }
+        prompt = l1;
+        answer = l2;
+      } else if (sel.includes('→') || sel.includes('->') || sel.includes('&rarr;')) {
+        const parts = sel.split(/→|->|&rarr;/);
+        prompt = parts[0].trim() + ' →';
+        answer = parts.slice(1).join('→').trim();
+      } else {
+        prompt = sel.trim() + ' →';
+        answer = '';
+      }
+    }
+
+    const answerFormatted = answer ? ` ${answer}` : '';
+    const flexHtml = `<div style="display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; margin-bottom: 10px;">\n    ${prompt}\n    <span style="white-space: nowrap;">${answerFormatted}</span>\n</div>`;
+
+    ta.value = val.substring(0, start) + flexHtml + val.substring(end);
+    ta.focus();
+    const newCursor = start + flexHtml.length;
+    ta.setSelectionRange(newCursor, newCursor);
+    handleEditorInput(appId, field);
+  }
+
   function getEditorElements(appId, field) {
     const f = field || currentField;
     const isAllSugg = (currentField === 'all_suggestions');
@@ -1309,8 +1695,8 @@
 
   function buildExerciseCard(ex, field, isAllSuggMode) {
     const appId = ex.app_id;
-    const currentVal = store[appId][field] || '';
-    const origVal = store[appId]['orig_' + field] || '';
+    const currentVal = (store[appId] && store[appId][field]) || '';
+    const origVal = (store[appId] && store[appId]['orig_' + field]) || '';
     const isDirty = (currentVal !== origVal);
 
     const sugg = (ex.suggestions && ex.suggestions[field]) ? ex.suggestions[field] : null;
@@ -1319,7 +1705,10 @@
 
     let suggestionBoxHtml = '';
     if (sugg && !isDismissed) {
-      const isApplied = (currentVal === sugg.suggested);
+      const userApplied = !!(store[appId] && store[appId]['applied_' + field]);
+      const exactMatch = (currentVal.trim() === sugg.suggested.trim());
+      const editedFromOriginal = (currentVal !== sugg.original);
+      const isApplied = (userApplied && editedFromOriginal) || exactMatch;
       const reasonBadges = sugg.reasons.map(r => {
         let bClass = 'ai-reason-badge';
         if (['запятая', 'так же', 'так же, как', 'наращение', 'в течение'].includes(r.tag)) {
@@ -1374,13 +1763,14 @@
     }
 
     const isHeadingType = (field === 'titel' || field === 'untertitel');
+    const highlightedVal = highlightNbspInHtml(currentVal);
     let previewBoxHtml = '';
     if (isHeadingType) {
       previewBoxHtml = `
         <div class="la-preview-canvas">
           <div class="la-heading-card">
             <div class="la-heading-badge">${fieldLabels[field]}</div>
-            <div class="la-heading-content" id="prev-body${elementSuffix}">${currentVal}</div>
+            <div class="la-heading-content" id="prev-body${elementSuffix}">${highlightedVal}</div>
           </div>
         </div>
       `;
@@ -1389,7 +1779,7 @@
         <div class="la-preview-canvas">
           <div class="la-modal-box">
             <div class="la-modal-heading" id="prev-title${elementSuffix}">${fieldLabels[field]}</div>
-            <div class="la-modal-content" id="prev-body${elementSuffix}">${currentVal}</div>
+            <div class="la-modal-content" id="prev-body${elementSuffix}">${highlightedVal}</div>
             <div class="la-modal-ok-btn">OK</div>
           </div>
         </div>
@@ -1399,6 +1789,9 @@
     const titleFieldBadge = isAllSuggMode
       ? `<span class="exercise-field-badge">${fieldLabels[field]}</span>`
       : '';
+
+    const nbspCount = (currentVal.match(/\u00A0/g) || []).length;
+    const nbspBadgeHtml = `<span class="nbsp-badge" id="nbsp-badge${elementSuffix}" style="display: ${nbspCount > 0 ? 'inline-block' : 'none'};" title="Количество неразрывных пробелов (\u00A0)">⍽ NBSP: ${nbspCount}</span>`;
 
     const card = document.createElement('div');
     card.className = 'exercise-card';
@@ -1413,6 +1806,7 @@
           <span class="status-badge ${isDirty ? 'badge-dirty' : 'badge-clean'}" id="badge${elementSuffix}">
             ${isDirty ? 'Есть несохранённые правки' : 'Без изменений'}
           </span>
+          ${nbspBadgeHtml}
           ${(sugg && !isDismissed && currentVal !== sugg.suggested) ? '<span class="status-badge" style="background:#e7f1ff; color:#0c63e4; border:1px solid #b6d4fe;">✨ Есть правка ИИ</span>' : ''}
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
@@ -1452,6 +1846,9 @@
             <button type="button" class="fmt-btn fmt-btn-color" title="Зелёный (.text-success)" onmousedown="event.preventDefault()" onclick="applyFormattingClass('${appId}', 'text-success', '${field}')"><span class="color-swatch-box" style="background:#198754;"></span></button>
             <button type="button" class="fmt-btn fmt-btn-color" title="Синий (.text-primary)" onmousedown="event.preventDefault()" onclick="applyFormattingClass('${appId}', 'text-primary', '${field}')"><span class="color-swatch-box" style="background:#0d6efd;"></span></button>
             <button type="button" class="fmt-btn fmt-btn-color" title="Голубой (.text-info)" onmousedown="event.preventDefault()" onclick="applyFormattingClass('${appId}', 'text-info', '${field}')"><span class="color-swatch-box" style="background:#0dcaf0;"></span></button>
+            <div class="fmt-separator"></div>
+            <button type="button" class="fmt-btn" title="Обернуть выделенные строки в адаптивный Flex-блок (Ctrl+Shift+F)" onmousedown="event.preventDefault()" onclick="applyFlexBlockWrap('${appId}', '${field}')"><span style="font-weight:bold; font-size:11px;">⇋ Flex</span></button>
+            <button type="button" class="fmt-btn" title="Вставить неразрывный пробел (Alt+Space / Ctrl+Shift+Space)" onmousedown="event.preventDefault()" onclick="insertNbspChar('${appId}', '${field}')"><span style="font-weight:bold; font-size:11px; color:#0d6efd;">⍽ NBSP</span></button>
           </div>
           <textarea class="text-source-area" id="textarea${elementSuffix}"
             oninput="handleEditorInput('${appId}', '${field}')"
@@ -1479,9 +1876,9 @@
     // Update dynamic badges on tabs & filter checkbox
     updateTabBadges();
 
-    // Typography button check
+    // Typography button check (only in lesson mode)
     let lessonTypoCount = 0;
-    if (currentExercises) {
+    if (currentMode === 'lesson' && currentExercises) {
       currentExercises.forEach(ex => {
         const fieldsToCheck = (currentField === 'all_suggestions')
           ? ['tasktext', 'titel', 'untertitel', 'helptext', 'feedback']
@@ -1491,7 +1888,7 @@
           const dis = store[ex.app_id] && store[ex.app_id]['dismissed_' + f];
           if (s && !dis) {
             const onlyTypo = s.reasons.every(r => r.tag === 'кавычки' || r.tag === 'тире');
-            const currentVal = store[ex.app_id] ? store[ex.app_id][f] : '';
+            const currentVal = store[ex.app_id] ? (store[ex.app_id][f] || '') : '';
             if (onlyTypo && currentVal !== s.suggested) {
               lessonTypoCount++;
             }
@@ -1507,7 +1904,12 @@
     }
 
     if (!currentExercises || currentExercises.length === 0) {
-      container.innerHTML = '<div style="padding: 40px; text-align: center; color: #6c757d; font-size: 16px;">В этом уроке нет упражнений LearningApps.</div>';
+      const msg = currentMode === 'list'
+        ? (filterHideEmpty
+            ? `Не найдено непустых полей «${fieldLabels[currentField]}».`
+            : `Не найдено упражнений.`)
+        : `В этом уроке нет упражнений LearningApps.`;
+      container.innerHTML = `<div style="padding: 40px; text-align: center; color: #6c757d; font-size: 16px;">${msg}</div>`;
       return;
     }
 
@@ -1519,6 +1921,15 @@
           const s = ex.suggestions && ex.suggestions[f];
           const dis = store[ex.app_id] && store[ex.app_id]['dismissed_' + f];
           if (s && !dis) {
+            if (currentSearchQuery) {
+              const qLower = currentSearchQuery.toLowerCase();
+              const valLower = ((store[ex.app_id] && store[ex.app_id][f]) || '').toLowerCase();
+              const numLower = (ex.num_display || '').toLowerCase();
+              const idLower = (ex.app_id || '').toLowerCase();
+              if (!valLower.includes(qLower) && !numLower.includes(qLower) && !idLower.includes(qLower)) {
+                return;
+              }
+            }
             container.appendChild(buildExerciseCard(ex, f, true));
             renderedCount++;
           }
@@ -1529,11 +1940,8 @@
         container.innerHTML = `
           <div style="padding: 50px 20px; text-align: center; color: #495057;">
             <div style="font-size: 36px; margin-bottom: 12px;">✨</div>
-            <div style="font-size: 18px; font-weight: 700; color: #212529;">На уроке ${currentLesson} нет нерассмотренных предложений ИИ</div>
+            <div style="font-size: 18px; font-weight: 700; color: #212529;">Нет нерассмотренных предложений ИИ</div>
             <div style="color: #6c757d; margin: 8px 0 20px 0; font-size: 14px;">Все поля чистые либо правки уже сохранены/отклонены.</div>
-            <button type="button" class="btn btn-primary" onclick="jumpToAdjacentLessonWithSuggestions(1)">
-              Перейти к следующему уроку с правками ▶
-            </button>
           </div>
         `;
         return;
@@ -1547,19 +1955,38 @@
           return;
         }
 
+        const currentVal = store[ex.app_id] ? (store[ex.app_id][currentField] || '') : '';
+
+        // Filter hide empty in client rendering
+        if (filterHideEmpty && currentVal.trim().length === 0) {
+          return;
+        }
+
+        // Filter search query
+        if (currentSearchQuery) {
+          const qLower = currentSearchQuery.toLowerCase();
+          const valLower = currentVal.toLowerCase();
+          const numLower = (ex.num_display || '').toLowerCase();
+          const idLower = (ex.app_id || '').toLowerCase();
+          if (!valLower.includes(qLower) && !numLower.includes(qLower) && !idLower.includes(qLower)) {
+            return;
+          }
+        }
+
         container.appendChild(buildExerciseCard(ex, currentField, false));
         renderedCount++;
       });
 
-      if (renderedCount === 0 && filterOnlySuggestions) {
+      if (renderedCount === 0) {
+        let emptyMsg = `Нет упражнений, удовлетворяющих условиям фильтрации.`;
+        if (filterOnlySuggestions) {
+          emptyMsg = `В этом уроке нет нерассмотренных предложений ИИ для поля «${fieldLabels[currentField]}».`;
+        } else if (filterHideEmpty) {
+          emptyMsg = `Все поля «${fieldLabels[currentField]}» в текущей выборке пустые. Снимите флажок «Не показывать пустые», чтобы увидеть их.`;
+        }
         container.innerHTML = `
           <div style="padding: 40px; text-align: center; color: #6c757d; font-size: 16px;">
-            В этом уроке нет нерассмотренных предложений ИИ для поля «${fieldLabels[currentField]}».
-            <div style="margin-top: 14px;">
-              <button type="button" class="btn btn-default btn-sm" onclick="switchFieldTab('all_suggestions')">
-                ✨ Показать все поля с правками на уроке
-              </button>
-            </div>
+            ${emptyMsg}
           </div>
         `;
       }
@@ -1586,7 +2013,17 @@
 
     if (!store[appId]) store[appId] = {};
     store[appId][f] = ta.value;
-    if (prevBody) prevBody.innerHTML = ta.value;
+    if (prevBody) prevBody.innerHTML = highlightNbspInHtml(ta.value);
+
+    // Update NBSP count badge
+    const isAllSugg = (currentField === 'all_suggestions');
+    const suffix = isAllSugg ? `-${appId}-${f}` : `-${appId}`;
+    const nbBadge = document.getElementById(`nbsp-badge${suffix}`);
+    if (nbBadge) {
+      const nbspCount = (ta.value.match(/\u00A0/g) || []).length;
+      nbBadge.innerText = `⍽ NBSP: ${nbspCount}`;
+      nbBadge.style.display = nbspCount > 0 ? 'inline-block' : 'none';
+    }
 
     const isDirty = (ta.value !== store[appId]['orig_' + f]);
     if (saveBtn) saveBtn.disabled = !isDirty;
@@ -1609,6 +2046,8 @@
     const ex = currentExercises.find(e => e.app_id === appId);
     if (!ex || !ex.suggestions || !ex.suggestions[f]) return;
     const sugg = ex.suggestions[f];
+    if (!store[appId]) store[appId] = {};
+    store[appId]['applied_' + f] = true;
     const { ta } = getEditorElements(appId, f);
     if (ta) {
       ta.value = sugg.suggested;
@@ -1627,6 +2066,7 @@
   function revertSuggestion(appId, field) {
     const f = field || currentField;
     if (!store[appId]) return;
+    delete store[appId]['applied_' + f];
     const { ta } = getEditorElements(appId, f);
     if (ta) {
       ta.value = store[appId]['orig_' + f];
@@ -1987,9 +2427,30 @@
   }
 
   function handleEditorKeydown(e, appId, field) {
+    // Alt + Space: insert NBSP
+    if (e.altKey && (e.code === 'Space' || e.key === ' ')) {
+      e.preventDefault();
+      insertNbspChar(appId, field);
+      return;
+    }
+
     if (e.ctrlKey || e.metaKey) {
       const code = e.code || '';
       const key = e.key ? e.key.toLowerCase() : '';
+
+      // Ctrl + Shift + Space: insert NBSP
+      if (e.shiftKey && (code === 'Space' || e.key === ' ')) {
+        e.preventDefault();
+        insertNbspChar(appId, field);
+        return;
+      }
+
+      // Ctrl + Shift + F (or Russian А): Flex block wrap
+      if (e.shiftKey && (code === 'KeyF' || key === 'f' || key === 'а' || key === 'А')) {
+        e.preventDefault();
+        applyFlexBlockWrap(appId, field);
+        return;
+      }
 
       // Ctrl + Shift + B (or Russian И): Cascade warning + i + b
       if (e.shiftKey && (code === 'KeyB' || key === 'b' || key === 'и')) {
@@ -2077,54 +2538,15 @@
     changeLessonSelection(lessonNum);
   }
 
-  function selectCustomExercise(appId) {
-    closeAllDropdowns();
-    updateCustomExerciseDropdown(appId);
-    jumpToExercise(appId);
-  }
-
-  function updateCustomExerciseDropdown(activeAppId) {
-    const labelEl = document.getElementById('exerciseDropdownLabel');
-    const menu = document.getElementById('exerciseDropdownMenu');
-    if (!menu) return;
-
-    const prevItem = menu.querySelector('.custom-select-item.is-current');
-    const newItem = document.getElementById(`ex-item-${activeAppId}`);
-
-    if (prevItem && prevItem !== newItem) {
-      prevItem.classList.remove('is-current');
-    }
-    if (newItem) {
-      newItem.classList.add('is-current');
-      if (labelEl) {
-        const textSpan = newItem.querySelector('.item-text');
-        labelEl.textContent = textSpan ? textSpan.textContent.trim() : activeAppId;
-      }
-    }
-    const sel = document.getElementById('exerciseSelector');
-    if (sel && sel.value !== activeAppId) {
-      sel.value = activeAppId;
-    }
-  }
-
   function changeLessonSelection(lessonNum) {
     localStorage.setItem('la_editor_active_field', currentField);
-    window.location.href = `{% url 'custom_user:exercise_texts_editor' %}?lesson=${lessonNum}&field=${currentField}`;
+    window.location.href = `{% url 'custom_user:exercise_texts_editor' %}?lesson=${encodeURIComponent(lessonNum)}&field=${currentField}&mode=lesson`;
   }
 
-  function jumpToExercise(appId) {
-    const el = document.getElementById(`card-${appId}`);
-    if (el) {
-      const topBar = document.querySelector('.top-controls-bar');
-      const topBarHeight = topBar ? topBar.offsetHeight + 15 : 70;
-      const y = el.getBoundingClientRect().top + window.pageYOffset - topBarHeight;
-      window.scrollTo({ top: y, behavior: 'smooth' });
-    }
-  }
-
-  // Scrollspy to synchronize the exercise selector and highlight the active card
+  // Scrollspy to highlight the active card
   let isScrollingSync = false;
   function updateActiveExerciseOnScroll() {
+    if (!currentExercises || currentExercises.length === 0) return;
     const topBar = document.querySelector('.top-controls-bar');
     const offset = (topBar ? topBar.offsetHeight : 60) + 70;
     let activeAppId = null;
@@ -2153,7 +2575,6 @@
     }
 
     if (activeAppId) {
-      updateCustomExerciseDropdown(activeAppId);
       document.querySelectorAll('.exercise-card').forEach(c => {
         c.classList.toggle('active-scroll-card', c.id === `card-${activeAppId}`);
       });
@@ -2170,29 +2591,6 @@
     }
   }, { passive: true });
 
-  // Mouse wheel cycling over exercise button directly
-  document.addEventListener('DOMContentLoaded', () => {
-    const exBtn = document.getElementById('exerciseDropdownBtn');
-    if (exBtn) {
-      exBtn.addEventListener('wheel', function(e) {
-        e.preventDefault();
-        const currentItem = document.querySelector('#exerciseDropdownMenu .custom-select-item.is-current');
-        if (!currentItem) return;
-        if (e.deltaY > 0) {
-          const next = currentItem.nextElementSibling;
-          if (next && next.classList.contains('custom-select-item')) {
-            selectCustomExercise(next.getAttribute('data-value'));
-          }
-        } else if (e.deltaY < 0) {
-          const prev = currentItem.previousElementSibling;
-          if (prev && prev.classList.contains('custom-select-item')) {
-            selectCustomExercise(prev.getAttribute('data-value'));
-          }
-        }
-      }, { passive: false });
-    }
-  });
-
   function getCsrfToken() {
     const cookies = document.cookie.split(';');
     for (let c of cookies) {
@@ -2206,6 +2604,19 @@
 
   // Exercise Runner Modal Controller
   let currentModalAppId = null;
+  let currentRunnerDevice = 'adaptive';
+
+  function setRunnerDeviceMode(mode) {
+    currentRunnerDevice = mode;
+    document.querySelectorAll('.device-btn').forEach(b => b.classList.remove('is-active'));
+    const btn = document.getElementById(`devBtn-${mode}`);
+    if (btn) btn.classList.add('is-active');
+
+    const container = document.getElementById('runnerFrameContainer');
+    if (container) {
+      container.className = `runner-frame-container mode-${mode}`;
+    }
+  }
 
   function openExerciseModal(appId, numDisplay) {
     currentModalAppId = appId;
@@ -2217,6 +2628,8 @@
     const dirtyAlert = document.getElementById('runnerDirtyAlert');
 
     if (!modal || !iframe) return;
+
+    setRunnerDeviceMode(currentRunnerDevice);
 
     titleEl.innerHTML = `Упражнение ${numDisplay || ''} <span style="font-weight:normal; color:#6c757d; font-size:13px; font-family:monospace;">(${appId})</span>`;
 
@@ -2331,6 +2744,9 @@
 
   // Initialize store and render
   initStore();
+  if (currentMode === 'list') {
+    updateListPaginationUI();
+  }
   renderExercises();
   updateActiveExerciseOnScroll();
 </script>

@@ -182,6 +182,7 @@ def login_config(request):
 from custom_user.exercise_texts import (
     get_all_lessons_summary,
     get_lesson_exercises_data,
+    get_filtered_exercises_page,
     save_exercise_text
 )
 
@@ -192,28 +193,100 @@ class ExerciseTextEditorView(View):
         return super(ExerciseTextEditorView, self).dispatch(request, *args, **kwargs)
 
     def get(self, request):
-        lesson = request.GET.get('lesson')
-        lessons = get_all_lessons_summary()
-        if not lesson and lessons:
-            lesson = str(lessons[0]['lesson'])
-        elif not lesson:
-            lesson = '1'
+        mode = request.GET.get('mode', 'lesson')
+        field = request.GET.get('field', 'titel')
+        non_empty = request.GET.get('non_empty', '1') in ('1', 'true', 'True')
+        page = request.GET.get('page', '1')
+        page_size = request.GET.get('page_size', '20')
+        query = request.GET.get('q', '')
+        lesson_param = request.GET.get('lesson')
 
-        exercises = get_lesson_exercises_data(lesson)
+        lessons = get_all_lessons_summary()
+        known_lessons = [str(l['lesson']) for l in lessons]
+
+        if lesson_param:
+            lesson_param_str = str(lesson_param)
+            if ' ' in lesson_param_str:
+                possible_plus = lesson_param_str.replace(' ', '+').strip()
+                if possible_plus in known_lessons:
+                    lesson_param = possible_plus
+                else:
+                    lesson_param = lesson_param_str.strip()
+            else:
+                lesson_param = lesson_param_str.strip()
+
+        if lesson_param and lesson_param in known_lessons:
+            active_lesson = next(l['lesson'] for l in lessons if str(l['lesson']) == lesson_param)
+            filter_lesson = active_lesson
+        elif lessons:
+            active_lesson = lessons[0]['lesson']
+            filter_lesson = None
+        else:
+            active_lesson = 1
+            filter_lesson = None
 
         if request.is_ajax() or request.GET.get('format') == 'json':
-            return JsonResponse({'lesson': int(lesson), 'exercises': exercises})
+            if mode == 'list':
+                result = get_filtered_exercises_page(
+                    field=field,
+                    non_empty=non_empty,
+                    page=int(page) if page.isdigit() else 1,
+                    page_size=int(page_size) if page_size.isdigit() else 20,
+                    lesson=filter_lesson,
+                    query=query
+                )
+                return JsonResponse({
+                    'status': 'ok',
+                    'exercises': result['exercises'],
+                    'pagination': {
+                        'page': result['page'],
+                        'total_pages': result['total_pages'],
+                        'total_items': result['total_items'],
+                        'page_size': result['page_size'],
+                    }
+                })
+            else:
+                exercises = get_lesson_exercises_data(active_lesson)
+                return JsonResponse({
+                    'status': 'ok',
+                    'lesson': active_lesson,
+                    'exercises': exercises
+                })
 
-        field = request.GET.get('field', '')
+        if mode == 'list':
+            p_data = get_filtered_exercises_page(
+                field=field,
+                non_empty=non_empty,
+                page=int(page) if page.isdigit() else 1,
+                page_size=int(page_size) if page_size.isdigit() else 20,
+                lesson=filter_lesson,
+                query=query
+            )
+            exercises = p_data['exercises']
+            pagination_data = {
+                'page': p_data['page'],
+                'total_pages': p_data['total_pages'],
+                'total_items': p_data['total_items'],
+                'page_size': p_data['page_size']
+            }
+        else:
+            exercises = get_lesson_exercises_data(active_lesson)
+            pagination_data = None
+
         total_sugg_count = sum(l.get('sugg_count', 0) for l in lessons)
         lessons_with_sugg = [l['lesson'] for l in lessons if l.get('sugg_count', 0) > 0]
 
         return render(request, 'custom_user/exercise_text_editor.html', {
             'lessons': lessons,
-            'current_lesson': int(lesson),
+            'current_lesson': active_lesson,
+            'current_lesson_json': json.dumps(active_lesson),
             'current_field': field,
+            'current_mode': mode,
+            'non_empty': non_empty,
             'exercises': exercises,
             'exercises_json': json.dumps(exercises, ensure_ascii=False),
+            'pagination_data': pagination_data,
+            'pagination_json': json.dumps(pagination_data),
             'total_sugg_count': total_sugg_count,
             'lessons_with_sugg_json': json.dumps(lessons_with_sugg),
         })

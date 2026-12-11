@@ -12,8 +12,10 @@ from custom_user.models import User
 from custom_user.exercise_texts import (
     get_all_lessons_summary,
     get_lesson_exercises_data,
+    get_filtered_exercises_page,
     save_exercise_text,
     save_exercise_texts_batch,
+    clear_exercises_cache,
 )
 
 
@@ -47,6 +49,26 @@ class ExerciseTextsUnitTests(TestCase):
                 self.assertIn('feedback', ex)
                 self.assertIn('titel', ex)
                 self.assertIn('untertitel', ex)
+
+    def test_plus_lessons_support(self):
+        summary = get_all_lessons_summary()
+        lessons_map = {str(l['lesson']): l['count'] for l in summary}
+        self.assertIn('6+', lessons_map)
+        self.assertEqual(lessons_map['6+'], 10)
+        self.assertIn('29+', lessons_map)
+        self.assertEqual(lessons_map['29+'], 6)
+        self.assertIn('33+', lessons_map)
+        self.assertEqual(lessons_map['33+'], 10)
+
+        # Test fetching exercises for 6+
+        exs_6plus = get_lesson_exercises_data('6+')
+        self.assertEqual(len(exs_6plus), 10)
+        self.assertEqual(exs_6plus[0]['num_display'], '6+.1')
+
+        # Test fetching exercises for 29+
+        exs_29plus = get_lesson_exercises_data('29+')
+        self.assertEqual(len(exs_29plus), 6)
+        self.assertEqual(exs_29plus[0]['num_display'], '29+.1')
 
     def test_save_exercise_text_logic(self):
         # Create a dummy app directory and index.html
@@ -150,6 +172,63 @@ class ExerciseTextsUnitTests(TestCase):
                 with open(os.path.join(self.temp_dir, app2_id, 'index.html'), 'r', encoding='utf-8') as f:
                     c2 = f.read()
                 self.assertIn('Updated Task 2', c2)
+
+    def test_save_exercise_text_preserves_nbsp(self):
+        dummy_app_id = 'testnbsp123'
+        dummy_app_dir = os.path.join(self.temp_dir, dummy_app_id)
+        os.makedirs(dummy_app_dir, exist_ok=True)
+        dummy_index = os.path.join(dummy_app_dir, 'index.html')
+
+        initial_app_data = {
+            'tasktext': 'Original',
+            'initparameters': 'titel=text|Old|'
+        }
+        initial_html = (
+            '<!DOCTYPE html><html><head>'
+            '<script>var AppClientAppData = ' + json.dumps(initial_app_data) + ';</script>'
+            '</head><body></body></html>'
+        )
+        with open(dummy_index, 'w', encoding='utf-8') as f:
+            f.write(initial_html)
+
+        with patch('custom_user.exercise_texts.CACHE_APPS_DIR', self.temp_dir):
+            with patch.dict(os.environ, {
+                'SFTP_FILES_LE_FRANCAIS_HOSTNAME': '',
+                'SFTP_FILES_LE_FRANCAIS_USERNAME': '',
+                'SFTP_FILES_LE_FRANCAIS_PASSWORD': ''
+            }):
+                # Literal non-breaking space U+00A0
+                french_titel = "Jacques s'est couché\u00A0? Oui, fini\u00A0!"
+                res = save_exercise_text(dummy_app_id, 'titel', french_titel)
+                self.assertEqual(res['status'], 'ok')
+
+                with open(dummy_index, 'rb') as f:
+                    raw_bytes = f.read()
+                # Verify UTF-8 encoding of \u00a0 is b'\xc2\xa0' in encoded initparameters
+                self.assertIn(b'%C2%A0%3F', raw_bytes)
+                self.assertIn(b'%C2%A0%21', raw_bytes)
+
+                # Also test tasktext preservation as literal UTF-8 bytes b'\xc2\xa0'
+                french_task = "Consigne\u00A0: lisez attentivement\u00A0!"
+                res_task = save_exercise_text(dummy_app_id, 'tasktext', french_task)
+                self.assertEqual(res_task['status'], 'ok')
+
+                with open(dummy_index, 'rb') as f:
+                    raw_bytes_task = f.read()
+                self.assertIn(b'\xc2\xa0:', raw_bytes_task)
+                self.assertIn(b'\xc2\xa0!', raw_bytes_task)
+
+    def test_get_filtered_exercises_page(self):
+        # Test pagination of real dataset or mock
+        res = get_filtered_exercises_page(field='titel', non_empty=True, page=1, page_size=10)
+        self.assertIn('page', res)
+        self.assertIn('total_pages', res)
+        self.assertIn('total_items', res)
+        self.assertIn('exercises', res)
+        self.assertEqual(res['page'], 1)
+        self.assertLessEqual(len(res['exercises']), 10)
+        for ex in res['exercises']:
+            self.assertTrue(bool(ex.get('titel', '').strip()))
 
 
 @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')

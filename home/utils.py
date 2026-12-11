@@ -706,7 +706,7 @@ def docx_parse_document(document, strict=False):
                 html_block = f'<div data-sticky-until="{sticky_anchor}">{html_block}</div>'
         return re.sub('\x00(\\d+)\x00', lambda m: comment_spans[int(m.group(1))], html_block)
 
-    html = re.sub(r'<p>\[HTML(?:\s+data-sticky-until="([^"]+)")?\](.*?)\[/HTML\]</p>', _replace_html_block, html, flags=re.DOTALL)
+    html = re.sub(r'<p>\[HTML(?:\s+data-sticky-until="([^"]+)")?\](.*?)\[/HTML\]\s*</p>', _replace_html_block, html, flags=re.DOTALL)
     html = text_postprocessor(html)
     lines_map, split_entries = _split_lines_map(lines_map)
     html = _split_transcript_spans(html, split_entries)

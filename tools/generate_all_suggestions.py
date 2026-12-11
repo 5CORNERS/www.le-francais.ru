@@ -35,7 +35,7 @@ def main():
                 if not val.strip():
                     continue
 
-                sugg, reasons = proofread_text(val)
+                sugg, reasons = proofread_text(val, field=field)
                 if sugg != val and reasons:
                     diff_html = build_inline_diff_html(val, sugg)
                     field_suggs[field] = {
@@ -56,7 +56,7 @@ def main():
                     'suggestions': field_suggs
                 }
 
-    print("Found %d exercises with suggestions (total %d fields with suggestions) in lessons 51..150" % (
+    print("Found %d exercises with suggestions (total %d fields with suggestions) in lessons 1..150" % (
         total_exercises_with_suggestions,
         total_fields_with_suggestions
     ))

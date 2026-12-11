@@ -1,14 +1,48 @@
 import os
 import re
 import json
+import math
 import urllib.parse
 from collections import OrderedDict
 from django.conf import settings
+from custom_user.exercise_proofreader import proofread_text
 
 TABLE_PATH = os.path.join(settings.BASE_DIR, 'home', 'data', 'all_learning_apps_table.txt')
 CACHE_APPS_DIR = os.path.join(settings.BASE_DIR, 'home', 'data', 'learning_apps_cache', 'apps')
 SUGGESTIONS_PATH = os.path.join(settings.BASE_DIR, 'home', 'data', 'exercise_text_suggestions.json')
 REMOTE_BASE = '/var/www/www-root/data/www/files.le-francais.ru/learning-apps'
+
+_ALL_EXERCISES_CACHE = None
+
+
+def lesson_sort_key(les):
+    s = str(les).strip()
+    m = re.match(r'^(\d+)(.*)$', s)
+    if m:
+        num = int(m.group(1))
+        suffix = m.group(2)
+        return (num, suffix)
+    return (999999, s)
+
+
+def clear_exercises_cache():
+    global _ALL_EXERCISES_CACHE
+    _ALL_EXERCISES_CACHE = None
+
+
+def _update_cache_item(app_id, field, value):
+    global _ALL_EXERCISES_CACHE
+    if _ALL_EXERCISES_CACHE is None:
+        return
+    for ex in _ALL_EXERCISES_CACHE:
+        if ex['app_id'] == app_id:
+            ex[field] = value
+            # Update suggestion active state if exists
+            if 'suggestions' in ex and field in ex['suggestions']:
+                sugg = ex['suggestions'][field]
+                if value.strip() == sugg.get('suggested', '').strip():
+                    del ex['suggestions'][field]
+            break
 
 
 def load_suggestions():
@@ -54,35 +88,28 @@ def get_all_lessons_summary():
     with open(TABLE_PATH, 'r', encoding='utf-8') as f:
         for line in f:
             parts = line.strip().split('\t')
-            if len(parts) >= 3 and parts[0].isdigit():
-                les = int(parts[0])
-                counts[les] = counts.get(les, 0) + 1
+            if len(parts) >= 3 and parts[0]:
+                raw_les = parts[0].strip()
+                if re.match(r'^\d+', raw_les):
+                    les = int(raw_les) if raw_les.isdigit() else raw_les
+                    counts[les] = counts.get(les, 0) + 1
 
+    sorted_counts = sorted(counts.items(), key=lambda item: lesson_sort_key(item[0]))
     return [{
         'lesson': k,
         'count': v,
         'sugg_count': lesson_sugg_counts.get(k, 0)
-    } for k, v in sorted(counts.items())]
+    } for k, v in sorted_counts]
 
 
-def get_lesson_exercises_data(lesson_num):
+def get_all_exercises_data(force_reload=False):
     """
-    Returns list of exercise objects for a given lesson number:
-    [
-      {
-        'id': 'pmbcn1vs519',
-        'lesson': 29,
-        'number': 4,
-        'num_display': '29.4',
-        'app_id': 'pmbcn1vs519',
-        'title': '029.4.',
-        'tool': '40',
-        'tasktext': '...',
-        'helptext': '...',
-        'feedback': '...'
-      }, ...
-    ]
+    Loads all exercise objects across all lessons, cached in-memory.
     """
+    global _ALL_EXERCISES_CACHE
+    if _ALL_EXERCISES_CACHE is not None and not force_reload:
+        return _ALL_EXERCISES_CACHE
+
     if not os.path.exists(TABLE_PATH):
         return []
 
@@ -90,11 +117,17 @@ def get_lesson_exercises_data(lesson_num):
     with open(TABLE_PATH, 'r', encoding='utf-8') as f:
         for line in f:
             parts = line.strip().split('\t')
-            if len(parts) >= 3 and parts[0].isdigit() and int(parts[0]) == int(lesson_num):
-                matched.append((int(parts[0]), int(parts[1]), parts[2].strip()))
+            if len(parts) >= 3 and parts[0]:
+                raw_les = parts[0].strip()
+                if re.match(r'^\d+', raw_les):
+                    les = int(raw_les) if raw_les.isdigit() else raw_les
+                    try:
+                        num = int(parts[1])
+                    except ValueError:
+                        num = parts[1].strip()
+                    matched.append((les, num, parts[2].strip()))
 
-    matched.sort(key=lambda x: x[1])
-
+    matched.sort(key=lambda x: (lesson_sort_key(x[0]), x[1] if isinstance(x[1], int) else 999))
     suggestions_data = load_suggestions()
 
     exercises = []
@@ -134,6 +167,19 @@ def get_lesson_exercises_data(lesson_num):
             except Exception as e:
                 tasktext = f"[Ошибка чтения данных: {e}]"
 
+        app_suggs = suggestions_data.get(app_id, {}).get('suggestions', {})
+        active_suggs = {}
+        curr_map = {'tasktext': tasktext, 'helptext': helptext, 'feedback': feedback, 'titel': titel, 'untertitel': untertitel}
+        for f, s_info in app_suggs.items():
+            c_val = curr_map.get(f, '')
+            if c_val.strip() == s_info.get('suggested', '').strip():
+                continue
+            if c_val != s_info.get('original'):
+                _, fresh_reasons = proofread_text(c_val, field=f)
+                if not fresh_reasons:
+                    continue
+            active_suggs[f] = s_info
+
         exercises.append({
             'id': app_id,
             'lesson': les,
@@ -147,10 +193,74 @@ def get_lesson_exercises_data(lesson_num):
             'feedback': feedback,
             'titel': titel,
             'untertitel': untertitel,
-            'suggestions': suggestions_data.get(app_id, {}).get('suggestions', {}),
+            'suggestions': active_suggs,
         })
 
-    return exercises
+    _ALL_EXERCISES_CACHE = exercises
+    return _ALL_EXERCISES_CACHE
+
+
+def get_lesson_exercises_data(lesson_num):
+    """
+    Returns list of exercise objects for a given lesson number or identifier.
+    """
+    all_ex = get_all_exercises_data()
+    return [e for e in all_ex if str(e['lesson']) == str(lesson_num)]
+
+
+def get_filtered_exercises_page(field=None, non_empty=True, page=1, page_size=20, lesson=None, query=None):
+    """
+    Returns paginated and filtered list of exercises.
+    Supports filtering by field (empty vs non-empty), lesson, and text query.
+    """
+    all_ex = get_all_exercises_data()
+    filtered = all_ex
+
+    if lesson is not None and str(lesson).strip():
+        filtered = [e for e in filtered if str(e['lesson']) == str(lesson).strip()]
+
+    if field:
+        if field == 'all_suggestions':
+            filtered = [e for e in filtered if e.get('suggestions')]
+        elif non_empty:
+            filtered = [e for e in filtered if bool(e.get(field, '').strip())]
+
+    if query and query.strip():
+        q = query.strip().lower()
+        if field and field != 'all_suggestions':
+            filtered = [e for e in filtered if q in e.get(field, '').lower()]
+        else:
+            filtered = [e for e in filtered if (
+                q in e.get('app_id', '').lower() or
+                q in e.get('num_display', '').lower() or
+                q in e.get('tasktext', '').lower() or
+                q in e.get('titel', '').lower() or
+                q in e.get('helptext', '').lower() or
+                q in e.get('feedback', '').lower()
+            )]
+
+    total_items = len(filtered)
+    try:
+        page_size = max(5, min(100, int(page_size)))
+    except (ValueError, TypeError):
+        page_size = 20
+
+    total_pages = max(1, int(math.ceil(total_items / float(page_size))))
+    try:
+        page = max(1, min(total_pages, int(page)))
+    except (ValueError, TypeError):
+        page = 1
+
+    start = (page - 1) * page_size
+    end = start + page_size
+
+    return {
+        'page': page,
+        'page_size': page_size,
+        'total_items': total_items,
+        'total_pages': total_pages,
+        'exercises': filtered[start:end]
+    }
 
 
 def save_exercise_text(app_id, field, value):
@@ -214,6 +324,8 @@ def save_exercise_text(app_id, field, value):
 
     with open(index_path, 'w', encoding='utf-8') as f:
         f.write(new_content)
+
+    _update_cache_item(app_id, field, value)
 
     # Now upload to SFTP
     sftp_synced = False
@@ -317,7 +429,31 @@ def save_exercise_texts_batch(items):
         with open(index_path, 'w', encoding='utf-8') as f:
             f.write(new_content)
 
+        for f_name, f_val in field_dict.items():
+            _update_cache_item(app_id, f_name, f_val)
+
         saved_app_ids.append(app_id)
+
+    # Update suggestions database: remove suggestions for saved fields that are now clean
+    try:
+        suggs = load_suggestions()
+        modified_suggs = False
+        for app_id, field_dict in apps_updates.items():
+            if app_id in suggs and 'suggestions' in suggs[app_id]:
+                for f, val in field_dict.items():
+                    if f in suggs[app_id]['suggestions']:
+                        _, reasons = proofread_text(val, field=f)
+                        if not reasons:
+                            del suggs[app_id]['suggestions'][f]
+                            modified_suggs = True
+                if not suggs[app_id]['suggestions']:
+                    del suggs[app_id]
+                    modified_suggs = True
+        if modified_suggs:
+            with open(SUGGESTIONS_PATH, 'w', encoding='utf-8') as sf:
+                json.dump(suggs, sf, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
     # SFTP upload all modified files in a single connection
     sftp_synced = False
