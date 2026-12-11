@@ -260,3 +260,205 @@ class ExerciseTextSaveView(View):
             return JsonResponse(res)
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+from datetime import timedelta as _timedelta
+from allauth.account.views import (
+    LoginView as _AllauthLoginView,
+    RedirectAuthenticatedUserMixin as _RedirectAuthenticatedUserMixin,
+    sensitive_post_parameters_m as _sensitive_post_parameters_m,
+)
+from django.contrib import messages as _django_messages
+from django.urls import reverse as _reverse
+from django.utils import timezone as _timezone
+from django.utils.http import urlquote as _urlquote
+from django.views.decorators.cache import never_cache as _never_cache
+from django.views.decorators.http import require_http_methods as _require_http_methods
+from social_django.models import Code as _SocialCode, Partial as _SocialPartial
+
+from custom_user.social_email import (
+    SOCIAL_EMAIL_TOKEN_TTL_SECONDS,
+    SocialEmailForm,
+    get_provider_label,
+    is_code_valid_for_partial,
+    is_partial_valid,
+    issue_confirmation_code_and_send_email,
+)
+
+
+class SocialAuthAwareLoginView(_AllauthLoginView):
+    """
+    Allow authenticated users redirected here by SocialAuthExceptionMiddleware
+    (e.g. AuthAlreadyAssociated) to see the Russian social-auth error banner
+    instead of being silently redirected away to /.
+    """
+    @_sensitive_post_parameters_m
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.method == 'GET':
+            storage = _django_messages.get_messages(request)
+            has_social_error = any(
+                'social-auth' in (getattr(m, 'extra_tags', '') or '')
+                for m in storage
+            )
+            if hasattr(storage, 'used'):
+                storage.used = False
+            if has_social_error:
+                return super(_RedirectAuthenticatedUserMixin, self).dispatch(
+                    request, *args, **kwargs
+                )
+        return super(SocialAuthAwareLoginView, self).dispatch(request, *args, **kwargs)
+
+
+@_never_cache
+@_require_http_methods(['GET', 'POST'])
+def social_email_prompt(request):
+    partial_token = (
+        request.POST.get('partial_token') or request.GET.get('partial_token') or ''
+    ).strip()
+    partial = _SocialPartial.load(partial_token) if partial_token else None
+    if not is_partial_valid(partial):
+        _django_messages.error(
+            request,
+            'Сессия авторизации истекла или недействительна. Пожалуйста, войдите через соцсеть ещё раз.',
+            extra_tags='social-auth',
+        )
+        return HttpResponseRedirect(_reverse('account_login'))
+
+    provider_label = get_provider_label(partial.backend)
+    pending_email = (partial.kwargs or {}).get('pending_email', '')
+    error_message = None
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        if action == 'resend' and pending_email:
+            ok, err = issue_confirmation_code_and_send_email(request, partial, pending_email)
+            if ok:
+                return HttpResponseRedirect(
+                    '{0}?partial_token={1}&sent=1'.format(
+                        _reverse('custom_user:social_email_prompt'),
+                        _urlquote(partial.token),
+                    )
+                )
+            error_message = (
+                'Превышено количество отправок. Пожалуйста, начните вход через соцсеть заново.'
+                if err == 'max_sends'
+                else 'Письмо уже отправлено. Подождите минуту перед повторной отправкой.'
+            )
+            return render(request, 'account/social_email_prompt.html', {
+                'partial_token': partial.token,
+                'provider_label': provider_label,
+                'pending_email': pending_email,
+                'sent': True,
+                'error_message': error_message,
+                'form': SocialEmailForm(initial={'email': pending_email}),
+            })
+
+        form = SocialEmailForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data['email']
+            ok, err = issue_confirmation_code_and_send_email(request, partial, email)
+            if ok:
+                return HttpResponseRedirect(
+                    '{0}?partial_token={1}&sent=1'.format(
+                        _reverse('custom_user:social_email_prompt'),
+                        _urlquote(partial.token),
+                    )
+                )
+            error_message = (
+                'Превышено количество отправок. Пожалуйста, начните вход через соцсеть заново.'
+                if err == 'max_sends'
+                else 'Письмо уже отправлено. Подождите минуту перед повторной отправкой.'
+            )
+            return render(request, 'account/social_email_prompt.html', {
+                'partial_token': partial.token,
+                'provider_label': provider_label,
+                'pending_email': pending_email or email,
+                'sent': False,
+                'error_message': error_message,
+                'form': form,
+            })
+        return render(request, 'account/social_email_prompt.html', {
+            'partial_token': partial.token,
+            'provider_label': provider_label,
+            'pending_email': pending_email,
+            'sent': False,
+            'error_message': error_message,
+            'form': form,
+        })
+
+    show_sent = (request.GET.get('sent') == '1') and bool(pending_email) and (request.GET.get('change') != '1')
+    form = SocialEmailForm(initial={'email': pending_email} if pending_email else None)
+    return render(request, 'account/social_email_prompt.html', {
+        'partial_token': partial.token,
+        'provider_label': provider_label,
+        'pending_email': pending_email,
+        'sent': show_sent,
+        'error_message': None,
+        'form': form,
+    })
+
+
+@_never_cache
+@_require_http_methods(['GET', 'HEAD', 'POST'])
+def social_email_confirm(request):
+    if request.method == 'HEAD':
+        return HttpResponse('', status=200)
+
+    partial_token = (
+        request.POST.get('partial_token') or request.GET.get('partial_token') or ''
+    ).strip()
+    code = (
+        request.POST.get('code') or request.GET.get('code') or ''
+    ).strip()
+
+    partial = _SocialPartial.load(partial_token) if partial_token else None
+    valid, _code_obj, pending_email = is_code_valid_for_partial(partial, code)
+
+    if valid:
+        if request.user.is_authenticated and (request.user.email or '').strip().lower() != pending_email:
+            return render(request, 'account/social_email_confirm.html', {
+                'already_verified': False,
+                'wrong_user_logged_in': True,
+                'current_user_email': request.user.email,
+                'email': pending_email,
+                'provider_label': get_provider_label(partial.backend),
+            })
+
+        if request.method == 'POST':
+            complete_url = '{0}?partial_token={1}&verification_code={2}'.format(
+                _reverse('social:complete', args=[partial.backend]),
+                _urlquote(partial.token),
+                _urlquote(code),
+            )
+            next_url = (partial.kwargs or {}).get('next_url') or ''
+            if next_url:
+                complete_url += '&next=' + _urlquote(next_url)
+            return HttpResponseRedirect(complete_url)
+
+        return render(request, 'account/social_email_confirm.html', {
+            'already_verified': False,
+            'partial_token': partial.token,
+            'code': code,
+            'email': pending_email,
+            'provider_label': get_provider_label(partial.backend),
+        })
+
+    existing_code = _SocialCode.get_code(code) if code else None
+    if (
+        existing_code is not None
+        and existing_code.verified
+        and (_timezone.now() - existing_code.timestamp) <= _timedelta(seconds=SOCIAL_EMAIL_TOKEN_TTL_SECONDS)
+    ):
+        if request.user.is_authenticated and (request.user.email or '').strip().lower() == existing_code.email.strip().lower():
+            return HttpResponseRedirect('/')
+        return render(request, 'account/social_email_confirm.html', {
+            'already_verified': True,
+            'email': existing_code.email,
+        })
+
+    _django_messages.error(
+        request,
+        'Ссылка для подтверждения e-mail недействительна или устарела. Пожалуйста, войдите через соцсеть ещё раз.',
+        extra_tags='social-auth',
+    )
+    return HttpResponseRedirect(_reverse('account_login'))

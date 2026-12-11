@@ -1,0 +1,50 @@
+{% extends "account/base.html" %}
+
+{% block head_title %}Подтверждение e-mail{% endblock %}
+
+{% block content %}
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 col-xl-3 d-none d-md-flex"></div>
+      <div class="col-md-8 col-xl-5">
+        <div style="padding-top:30px; padding-bottom:15px">
+          <h3>Подтверждение e-mail</h3>
+        </div>
+        <div class="col-xl-12">
+          {% if already_verified %}
+            <div class="alert alert-info" role="alert">
+              Адрес <strong>{{ email }}</strong> уже подтверждён. Теперь вы можете войти на сайт в один клик через вашу социальную сеть.
+            </div>
+            <p>
+              <a class="btn btn-primary btn-lg btn-block" href="{% url 'account_login' %}">Перейти ко входу</a>
+            </p>
+          {% elif wrong_user_logged_in %}
+            <div class="alert alert-warning" role="alert">
+              Сейчас в браузере выполнен вход в другой аккаунт{% if current_user_email %} (<strong>{{ current_user_email }}</strong>){% endif %}. Чтобы подтвердить адрес <strong>{{ email }}</strong> и завершить вход через {{ provider_label }}, сначала выйдите из текущего аккаунта, а затем снова перейдите по ссылке из письма.
+            </div>
+            <p>
+              <a class="btn btn-primary btn-lg btn-block" href="{% url 'account_logout' %}">Выйти из текущего аккаунта</a>
+            </p>
+          {% else %}
+            <p>
+              Подтверждаем адрес <strong>{{ email }}</strong> и завершаем вход через {{ provider_label }}...
+            </p>
+            <form id="social-confirm-form" method="POST" action="{% url 'custom_user:social_email_confirm' %}">
+              {% csrf_token %}
+              <input type="hidden" name="partial_token" value="{{ partial_token }}"/>
+              <input type="hidden" name="code" value="{{ code }}"/>
+              <button class="btn btn-primary btn-lg btn-block" type="submit">Подтвердить e-mail и войти</button>
+            </form>
+            <script>
+              (function () {
+                var form = document.getElementById('social-confirm-form');
+                if (form) { form.submit(); }
+              })();
+            </script>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-2 col-xl-3 d-none d-md-flex"></div>
+    </div>
+  </div>
+{% endblock %}

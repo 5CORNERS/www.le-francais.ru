@@ -464,15 +464,14 @@ SOCIAL_AUTH_PIPELINE = (
     'social_core.pipeline.social_auth.auth_allowed',
 
     # Checks if the current social-account is already associated in the site.
-    # 'social_core.pipeline.social_auth.social_user',
+    'social_core.pipeline.social_auth.social_user',
 
     # Make up a username for this person, appends a random string at the end if
     # there's any collision.
     'social_core.pipeline.user.get_username',
 
-    # Send a validation email to the user to verify its email address.
-    # Disabled by default.
-    # 'social_core.pipeline.mail.mail_validation',
+    # Prompt and verify email when an OAuth provider (e.g. VK) omits email.
+    'custom_user.pipeline.require_verified_email',
 
     # Associates the current social details with another user account with
     # a similar email address. Disabled by default.

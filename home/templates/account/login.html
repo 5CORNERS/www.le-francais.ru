@@ -14,6 +14,21 @@
           <h3>Войти</h3>
         </div>
         <div class="col-xl-12">
+          {% if messages %}
+            {% for message in messages %}
+              {% if 'social-auth' in message.tags or 'error' in message.tags %}
+                <div class="alert alert-danger" role="alert">
+                  {% if message.message == 'This account is already in use.' %}
+                    Этот аккаунт социальной сети уже привязан к другому пользователю.
+                  {% elif message.message == "Email couldn't be validated" or message.message == 'Email verification failed.' %}
+                    Не удалось подтвердить e-mail. Пожалуйста, попробуйте войти ещё раз.
+                  {% else %}
+                    {{ message }}
+                  {% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
 
           <form class="login" method="POST" action="{% url 'account_login' %}">
             {% csrf_token %}

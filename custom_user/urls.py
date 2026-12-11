@@ -9,5 +9,8 @@ urlpatterns = [
 	url('update_timezone/$', views.update_timezone, name='update_timezone'),
 	url('^add-log-message/$', views.add_log_message, name='add_log_message'),
 	url('^force_login/$', views.ForceLogin.as_view(), name='force_login'),
-	url('^login/config/$', views.login_config, name='login_config')
+	url('^login/config/$', views.login_config, name='login_config'),
+	url(r'^login/$', views.SocialAuthAwareLoginView.as_view(), name='social_aware_login'),
+	url(r'^social/email/$', views.social_email_prompt, name='social_email_prompt'),
+	url(r'^social/confirm-email/$', views.social_email_confirm, name='social_email_confirm'),
 ]

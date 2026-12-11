@@ -1,0 +1,77 @@
+{% extends "account/base.html" %}
+
+{% block head_title %}Подтверждение e-mail{% endblock %}
+
+{% block content %}
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-md-2 col-xl-3 d-none d-md-flex"></div>
+      <div class="col-md-8 col-xl-5">
+        <div style="padding-top:30px; padding-bottom:15px">
+          <h3>Подтвердите ваш e-mail</h3>
+        </div>
+        <div class="col-xl-12">
+          {% if error_message %}
+            <div class="alert alert-warning" role="alert">{{ error_message }}</div>
+          {% endif %}
+
+          {% if sent %}
+            <div class="alert alert-success" role="alert">
+              Мы отправили письмо со ссылкой для подтверждения на адрес <strong>{{ pending_email }}</strong>.
+              Перейдите по ссылке из письма, чтобы завершить вход через {{ provider_label }}.
+            </div>
+            <p class="text-muted">
+              Если письмо не пришло в течение 1–2 минут, проверьте папку «Спам».
+            </p>
+            <form method="POST" action="{% url 'custom_user:social_email_prompt' %}" style="margin-bottom: 12px;">
+              {% csrf_token %}
+              <input type="hidden" name="partial_token" value="{{ partial_token }}"/>
+              <input type="hidden" name="action" value="resend"/>
+              <button class="btn btn-primary btn-block" type="submit">Отправить письмо повторно</button>
+            </form>
+            <p>
+              <a href="{% url 'custom_user:social_email_prompt' %}?partial_token={{ partial_token|urlencode }}&amp;change=1">
+                Указать другой e-mail
+              </a>
+            </p>
+          {% else %}
+            <p>
+              {{ provider_label }} не передал ваш адрес электронной почты.
+              Укажите ваш e-mail — мы отправим письмо со ссылкой для подтверждения.
+              После этого вы сможете входить через {{ provider_label }} в один клик.
+            </p>
+            <p class="text-muted" style="font-size: 0.92rem;">
+              Если у вас уже есть аккаунт на сайте, укажите e-mail от него — {{ provider_label }} привяжется к вашему существующему аккаунту.
+            </p>
+            <form method="POST" action="{% url 'custom_user:social_email_prompt' %}">
+              {% csrf_token %}
+              <input type="hidden" name="partial_token" value="{{ partial_token }}"/>
+              {% if form.errors %}
+                {% for field in form %}
+                  {% for error in field.errors %}
+                    <div class="alert alert-danger" role="alert">{{ error|escape }}</div>
+                  {% endfor %}
+                {% endfor %}
+              {% endif %}
+              <div class="form-group">
+                <input class="form-control form-control-lg"
+                       type="email"
+                       name="email"
+                       id="id_email"
+                       value="{{ form.email.value|default:'' }}"
+                       placeholder="E-mail"
+                       required
+                       autofocus="autofocus"
+                       autocomplete="email">
+              </div>
+              <div class="form-group">
+                <button class="btn btn-primary btn-lg btn-block" type="submit">Отправить ссылку для подтверждения</button>
+              </div>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-2 col-xl-3 d-none d-md-flex"></div>
+    </div>
+  </div>
+{% endblock %}
