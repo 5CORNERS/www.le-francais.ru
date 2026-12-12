@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpResponse, \
-    HttpResponseNotFound, HttpResponseRedirect
+    HttpResponseBadRequest, HttpResponseNotFound, HttpResponseRedirect
 
 # Create your views here.
 from le_francais_dictionary.forms import WordsManagementFilterForm, \
@@ -144,10 +144,23 @@ def get_words(request, packet_id):
     if packet_id == 88888888:
         return get_repetition_words(request)
     if packet_id == 99999999:
-        standalone_packet = UserStandalonePacket.objects.get(user=request.user)
-        words = Word.objects.filter(pk__in=standalone_packet.words)
-        words = prefetch_words_data(words, request.user)
-        result['words'] = [word.to_dict(user=request.user) for word in words]
+        if not request.user.is_authenticated:
+            result['errors'].append(
+                dict(
+                    message=consts.USER_IS_NOT_AUTHENTICATED_MESSAGE,
+                    code=consts.USER_IS_NOT_AUTHENTICATED_CODE,
+                )
+            )
+        else:
+            standalone_packet = UserStandalonePacket.objects.filter(user=request.user).first()
+            if standalone_packet is not None:
+                word_pks = standalone_packet.words
+                if word_pks is None:
+                    lesson_1_packet = Packet.objects.filter(lesson__lesson_number=1).first()
+                    word_pks = list(lesson_1_packet.word_set.all().values_list('pk', flat=True)) if lesson_1_packet else []
+                words = Word.objects.filter(pk__in=word_pks)
+                words = prefetch_words_data(words, request.user)
+                result['words'] = [word.to_dict(user=request.user) for word in words]
     else:
         try:
             packet = Packet.objects.prefetch_related(
@@ -229,8 +242,23 @@ def get_repetition_words(request):
 
 @csrf_exempt
 def update_words(request):
+    if request.method != 'POST':
+        return HttpResponseBadRequest('POST required')
+    if not request.body:
+        return HttpResponseBadRequest('Empty request body')
+    if not request.user.is_authenticated:
+        return JsonResponse(dict(
+            words=[],
+            errors=[dict(
+                message=consts.USER_IS_NOT_AUTHENTICATED_MESSAGE,
+                code=consts.USER_IS_NOT_AUTHENTICATED_CODE,
+            )],
+        ), safe=False)
     try:
-        data = json.loads(request.body)
+        try:
+            data = json.loads(request.body)
+        except (JSONDecodeError, ValueError, TypeError):
+            return HttpResponseBadRequest('Invalid JSON')
         if isinstance(data, dict):
             words_data: List[dict] = data.get('words', [])
         else:
@@ -280,7 +308,7 @@ def update_words(request):
                     code=consts.WORD_DOES_NOT_EXIST_CODE,
                 ))
                 DictionaryError.objects.create(
-                    user=request.user,
+                    user=request.user if request.user.is_authenticated else None,
                     message=f'Error while update word: {consts.WORD_DOES_NOT_EXIST_CODE}\n'
                             f'{consts.WORD_DOES_NOT_EXIST_MESSAGE}\n'
                             f'Word ID: {word_data["pk"]}\n'
@@ -295,7 +323,7 @@ def update_words(request):
                     code = consts.UNKNOWN_ERROR_CODE,
                 ))
                 DictionaryError.objects.create(
-                    user=request.user,
+                    user=request.user if request.user.is_authenticated else None,
                     message=f'Uknown Error while update\n'
                             f'\n==================\n'
                             f'{traceback.format_exc()}'
@@ -371,6 +399,7 @@ def create_dictionary_error(request):
     )
 
 
+@login_required
 def clear_all(request):
     result = ''
     packets_deleted = UserPacket.objects.filter(user=request.user).delete()
@@ -386,13 +415,25 @@ def clear_all(request):
 
 def get_packet_progress(request, pk):
     if int(pk) == 99999999:
-        try:
-            packet = UserStandalonePacket.objects.get(user=request.user)
+        if not request.user.is_authenticated:
+            return JsonResponse({
+                "pk": 99999999,
+                "name": "Пользовательский пакет",
+                "lessonNumber": None,
+                "demo": True,
+                "activated": None,
+                "added": None,
+                "wordsCount": 0,
+                "isAuthenticated": False,
+            })
+        packet = UserStandalonePacket.objects.filter(user=request.user).first()
+        if packet is not None:
             if packet.words is None:
-                packet.words = Packet.objects.get(lesson__lesson_number=1).word_set.all().values_list('pk', flat=True)
+                lesson_1_packet = Packet.objects.filter(lesson__lesson_number=1).first()
+                packet.words = list(lesson_1_packet.word_set.all().values_list('pk', flat=True)) if lesson_1_packet else []
             result = packet.to_dict(user=request.user)
-            result['isAuthenticated'] = request.user.is_authenticated
-        except UserStandalonePacket.DoesNotExist:
+            result['isAuthenticated'] = True
+        else:
             result = {
                 "pk": 99999999,
                 "name": "Пользовательский пакет",
@@ -401,7 +442,7 @@ def get_packet_progress(request, pk):
                 "activated": True,
                 "added": True,
                 "wordsCount": 0,
-                "isAuthenticated": True
+                "isAuthenticated": True,
             }
         return JsonResponse(result)
     if int(pk) == 88888888:
@@ -589,6 +630,7 @@ class ManageVerbs(View):
             'form': form, 'table': form.table_dict()
         })
 
+    @method_decorator(login_required)
     def post(self, request):
         form = VerbsManagementFilterForm(request.user, request.POST)
         table = form.table_dict()
@@ -710,11 +752,19 @@ def get_repetition_words_count(request):
 @csrf_exempt
 def get_filters(request):
     user = request.user
-    data = json.loads(request.body)
-    filter_key = data.get('filterKey', "main")
+    if not user.is_authenticated:
+        return HttpResponseNotFound()
+    if not request.body:
+        return HttpResponseBadRequest('Empty request body')
     try:
-        userpacket = UserStandalonePacket.objects.get(user=user)
-    except UserStandalonePacket.DoesNotExist:
+        data = json.loads(request.body)
+    except (JSONDecodeError, ValueError, TypeError):
+        return HttpResponseBadRequest('Invalid JSON')
+    if not isinstance(data, dict):
+        return HttpResponseBadRequest('Invalid JSON')
+    filter_key = data.get('filterKey', "main")
+    userpacket = UserStandalonePacket.objects.filter(user=user).first()
+    if userpacket is None or not isinstance(userpacket.filters_v2, dict):
         return HttpResponseNotFound()
 
     filters = userpacket.filters_v2.get(filter_key, userpacket.filters_v2.get("main"))
@@ -729,11 +779,27 @@ def get_filters(request):
 
 @csrf_exempt
 def save_filters(request):
-    data = json.loads(request.body)
+    if not request.user.is_authenticated:
+        return JsonResponse({
+            'errors': [dict(
+                message=consts.USER_IS_NOT_AUTHENTICATED_MESSAGE,
+                code=consts.USER_IS_NOT_AUTHENTICATED_CODE,
+            )]
+        }, status=401)
+    if not request.body:
+        return HttpResponseBadRequest('Empty request body')
+    try:
+        data = json.loads(request.body)
+    except (JSONDecodeError, ValueError, TypeError):
+        return HttpResponseBadRequest('Invalid JSON')
+    if not isinstance(data, dict) or 'filters' not in data:
+        return HttpResponseBadRequest('Missing filters')
     filter_key = data.get('filterKey', "main")
     filters = data['filters']
 
-    userpacket, created = UserStandalonePacket.objects.get_or_create(user=request.user)
+    userpacket = UserStandalonePacket.objects.filter(user=request.user).first()
+    if userpacket is None:
+        userpacket = UserStandalonePacket.objects.create(user=request.user)
 
     if not isinstance(userpacket.filters_v2, dict):
         userpacket.filters_v2 = {}

@@ -200,7 +200,9 @@ class VerbsManagementFilterForm(forms.Form):
 		super(VerbsManagementFilterForm, self).__init__(*args, **kwargs)
 		self.user = user
 		self.packets = VerbPacket.objects.filter(lesson__isnull=False).order_by('lesson__lesson_number')
-		if user.must_pay:
+		if not user.is_authenticated:
+			self.packets = self.packets.filter(lesson__lesson_number__lte=11).distinct()
+		elif user.must_pay:
 			self.packets = self.packets.filter(Q(lesson__users=user) | Q(lesson__lesson_number__lte=11)).distinct()
 		packet_choices = [(o.id, o.name) for o in self.packets]
 		self.fields['packets'] = forms.MultipleChoiceField(choices=packet_choices)

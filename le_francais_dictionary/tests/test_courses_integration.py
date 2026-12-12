@@ -82,7 +82,7 @@ class WordsManagementFilterFormTest(TestCase):
     @patch('le_francais_dictionary.forms.get_courses_packets', return_value=[])
     def test_authenticated_user_with_cross_site(self, mock_client):
         form = WordsManagementFilterForm(self.user, cross_site='courses')
-        mock_client.assert_called_once_with(self.user.pk, 'courses.le-francais.ru')
+        mock_client.assert_called_once_with(self.user.pk, 'courses.le-francais.online')
         self.assertEqual(list(form.packets), [])
 
 
@@ -118,12 +118,12 @@ class PacketIsActivatedTest(TestCase):
     @patch('le_francais_dictionary.models.get_courses_packets', return_value=[101])
     def test_cross_site_packet_activated_when_in_courses_packets(self, mock_get_packets):
         self.assertTrue(self.packet.is_activated(self.user))
-        mock_get_packets.assert_called_once_with(self.user.pk, 'courses.le-francais.ru')
+        mock_get_packets.assert_called_once_with(self.user.pk, 'courses.le-francais.online')
 
     @patch('le_francais_dictionary.models.get_courses_packets', return_value=[999])
     def test_cross_site_packet_not_activated_when_not_in_courses_packets(self, mock_get_packets):
         self.assertFalse(self.packet.is_activated(self.user))
-        mock_get_packets.assert_called_once_with(self.user.pk, 'courses.le-francais.ru')
+        mock_get_packets.assert_called_once_with(self.user.pk, 'courses.le-francais.online')
 
     @patch('le_francais_dictionary.models.get_courses_packets')
     def test_cross_site_packet_anonymous_user(self, mock_get_packets):

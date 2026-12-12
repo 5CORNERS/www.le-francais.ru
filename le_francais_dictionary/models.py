@@ -1258,7 +1258,10 @@ class UserStandalonePacket(models.Model):
         if user and user.is_authenticated:
             data['activated'] = True
             data['added'] = True
-        data['wordsCount'] = self.words.__len__()
+        else:
+            data['activated'] = None
+            data['added'] = None
+        data['wordsCount'] = len(self.words) if self.words is not None else 0
         return data
 
 

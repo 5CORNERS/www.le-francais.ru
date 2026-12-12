@@ -16,7 +16,7 @@ class UpdateUserStandalonePacketTest(TestCase):
         with patch('jwt.decode') as mock_decode, \
              patch('le_francais_dictionary.views.load_courses_public_key') as mock_load_key:
             
-            mock_decode.return_value = {"user_id": self.user.pk}
+            mock_decode.return_value = {"user_id": self.user.pk, "iss": "courses.le-francais.online"}
             mock_load_key.return_value = "fake_pub_key"
             
             data = {"words": [10, 20]}
