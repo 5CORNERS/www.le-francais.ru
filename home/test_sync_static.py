@@ -246,6 +246,79 @@ class LeFrancaisSyncStaticTests(unittest.TestCase):
         self.assertTrue(user_root_idx < apt_idx < user_1000_idx)
         self.assertTrue(os.path.isfile(os.path.join(BASE_DIR, "bin", "sync_static.py")))
 
+    def test_dockerfile_multistage_runtime_and_cron_compatibility_invariants(self):
+        with open(os.path.join(BASE_DIR, "Dockerfile"), "r", encoding="utf-8") as handle:
+            text = handle.read()
+
+        self.assertIn("FROM python:3.9.16-slim-bullseye AS geoip", text)
+        self.assertIn("FROM python:3.9.16-slim-bullseye AS builder", text)
+        self.assertIn("FROM python:3.9.16-slim-bullseye AS runner", text)
+        self.assertNotIn("heroku-app-builder", text)
+        self.assertNotIn("heroku-app-runner", text)
+        self.assertNotIn("ARG DATABASE_URL", text)
+        self.assertNotIn("ARG EMAIL_URL", text)
+
+        builder_idx = text.index("AS builder")
+        runner_idx = text.index("AS runner")
+        builder_section = text[builder_idx:runner_idx]
+        runner_section = text[runner_idx:]
+
+        # Requirements and wagtail patch installed before full repo COPY for Docker layer caching
+        req_copy_idx = builder_section.index("COPY requirements.txt bin/wagtail_nbsp.patch")
+        repo_copy_idx = builder_section.index("COPY . /app")
+        self.assertLess(req_copy_idx, repo_copy_idx)
+        self.assertIn('grep -q "form-feeds"', builder_section)
+        self.assertIn("compileall", builder_section)
+        self.assertIn("PYTHONDONTWRITEBYTECODE=1", builder_section)
+        self.assertLess(builder_section.index("PYTHONDONTWRITEBYTECODE=1"), repo_copy_idx)
+        self.assertIn("rm -f /app/GeoIP.conf", builder_section)
+        self.assertIn('collectstatic --noinput --ignore "*.map"', builder_section)
+
+        # Runner stage preserves OpenSSH UID 1000 passwd entry, PEP 405 venv symlink, Cron Job python3 path, ffmpeg, Pillow/psycopg2 libs, and Gunicorn concurrency
+        for required_token in (
+            "groupadd -g 1000 appuser",
+            "useradd -m -u 1000 -g 1000",
+            "ffmpeg",
+            "libpq5",
+            "libjpeg62-turbo",
+            "libfreetype6",
+            "libwebp6",
+            "libwebpmux3",
+            "libwebpdemux2",
+            "libtiff5",
+            "ln -s /opt/venv /app/.heroku/python",
+            "/app/.heroku/python/bin/python3",
+            "WEB_CONCURRENCY=4",
+            'CMD ["gunicorn", "le_francais.wsgi", "--log-file", "-"]',
+        ):
+            self.assertIn(required_token, runner_section)
+        self.assertNotIn("ln -s /opt/venv/bin/python3", runner_section)
+
+        env_path_idx = runner_section.index("ENV PATH=")
+        smoke_check_idx = runner_section.index("/app/.heroku/python/bin/python3 -c")
+        self.assertLess(env_path_idx, smoke_check_idx)
+        self.assertIn("PYTHONDONTWRITEBYTECODE=1", runner_section[env_path_idx:smoke_check_idx])
+
+        # No active ENTRYPOINT so Render Cron Job dockerCommand overrides run directly
+        active_lines = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+        self.assertFalse(any(line.startswith("ENTRYPOINT") for line in active_lines))
+        self.assertTrue(os.path.isfile(os.path.join(BASE_DIR, "bin", "pre_deploy.py")))
+
+    def test_dockerignore_preserves_generate_certs_and_render_secret_files(self):
+        dockerignore_path = os.path.join(BASE_DIR, ".dockerignore")
+        self.assertTrue(os.path.isfile(dockerignore_path))
+        with open(dockerignore_path, "r", encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle.read().splitlines() if line.strip() and not line.strip().startswith("#")]
+
+        for ignored in (".git", "node_modules", "static_src", "forum_editor_src", "docs", "tools/*", "**/*.pyc", "**/__pycache__"):
+            self.assertIn(ignored, lines)
+
+        self.assertIn("!tools/generate_certs.py", lines)
+        self.assertGreater(lines.index("!tools/generate_certs.py"), lines.index("tools/*"))
+
+        for secret_pattern in ("GeoIP.conf", "*.pem", "le_francais.pem", "courses_public.pem"):
+            self.assertNotIn(secret_pattern, lines)
+
     def test_rejects_corrupt_base64_and_quotes_ssh_paths_with_spaces(self):
         mod = _load_sync_static_module()
         with tempfile.TemporaryDirectory() as tmp:

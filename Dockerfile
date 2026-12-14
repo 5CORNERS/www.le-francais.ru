@@ -1,125 +1,118 @@
-# "v4-" stacks use our new, more rigorous buildpacks management system. They
-# allow you to use multiple buildpacks in a single application, as well as to
-# use custom buildpacks.
-#
-# - `v2-` images work with heroku-import v3.x.
-# - `v4-` images work with heroku-import v4.x. (We synced the tags.)
+# Multi-stage native Python 3.9.16 build for Render (le-francais.ru / le-francais.online)
+# Stage 1: geoip   - cached MaxMind GeoLite2 database download (official pinned .deb)
+# Stage 2: builder - cached /opt/venv + DB-free CA bundle & Gzip-only collectstatic
+# Stage 3: runner  - slim runtime image compatible with web service, preDeployCommand, and Cron Jobs
 
-ARG IMPORT_VERSION=v4
-ARG HEROKU_STACK=${IMPORT_VERSION}-heroku-20
-FROM ghcr.io/renderinc/heroku-app-builder:${HEROKU_STACK} AS builder
+FROM python:3.9.16-slim-bullseye AS geoip
 
-# Maxmind Database Update
-
-USER root
+ARG GEOIPUPDATE_VERSION=7.1.1
 
 RUN apt-get update && \
-    apt-get install -y software-properties-common && \
-    (for i in 1 2 3; do add-apt-repository -y ppa:maxmind/ppa && break || sleep 15; done) && \
-    apt-get update && \
-    apt-get install -y libmaxminddb0 libmaxminddb-dev mmdb-bin geoipupdate && \
-    mkdir -p /app/geoip
-
-ENV MAXMIND_ACCOUNT_ID ${GEOIPUPDATE_ACCOUNT_ID}
-ENV MAXMIND_LICENSE_KEY ${GEOIPUPDATE_LICENSE_KEY}
+    apt-get install -y --no-install-recommends ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    for i in 1 2 3; do \
+      rm -f /tmp/geoipupdate.deb; \
+      curl -fsSL --retry 3 --retry-delay 5 \
+        "https://github.com/maxmind/geoipupdate/releases/download/v${GEOIPUPDATE_VERSION}/geoipupdate_${GEOIPUPDATE_VERSION}_linux_amd64.deb" \
+        -o /tmp/geoipupdate.deb && break; \
+      echo "geoipupdate download attempt $i failed, retrying in 15s" >&2; sleep 15; \
+    done && \
+    dpkg -i /tmp/geoipupdate.deb && \
+    rm -f /tmp/geoipupdate.deb
 
 COPY GeoIP.conf /etc/GeoIP.conf
-RUN geoipupdate -v -f /etc/GeoIP.conf -d /app/geoip
+RUN mkdir -p /geoip && \
+    geoipupdate -v -f /etc/GeoIP.conf -d /geoip && \
+    rm -f /etc/GeoIP.conf && \
+    test -s /geoip/GeoLite2-City.mmdb
 
-# Download ffmpeg
+# -----------------------------------------------------------------------------
 
-# The "latest" release is re-published daily and GitHub occasionally returns an
-# error page; --fail + archive test + retry loop keep that from breaking deploys.
-RUN mkdir -p /tmp/ffmpeg && mkdir -p /app/ffmpeg && \
-    for i in 1 2 3 4 5; do \
-      rm -f /tmp/ffmpeg.tar.xz; \
-      curl -fsSL --retry 3 --retry-delay 5 \
-        'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz' \
-        -o /tmp/ffmpeg.tar.xz && xz -t /tmp/ffmpeg.tar.xz && break; \
-      echo "ffmpeg download attempt $i failed, retrying in 30s" >&2; sleep 30; \
-    done && \
-    xz -t /tmp/ffmpeg.tar.xz && \
-    tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1 && \
-    chmod +x /tmp/ffmpeg/bin/ffmpeg
+FROM python:3.9.16-slim-bullseye AS builder
 
-# Below, please specify any build-time environment variables that you need to
-# reference in your build (as called by your buildpacks). If you don't specify
-# the arg below, you won't be able to access it in your build. You can also
-# specify a default value, as with any Docker `ARG`, if appropriate for your
-# use case.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        git \
+        gcc \
+        libc6-dev \
+        pkg-config \
+        libpq-dev \
+        zlib1g-dev \
+        libjpeg62-turbo-dev \
+        libfreetype6-dev \
+        libwebp-dev \
+        libtiff5-dev && \
+    rm -rf /var/lib/apt/lists/*
 
-# ARG MY_BUILD_TIME_ENV_VAR
-ARG DATABASE_URL
-ARG EMAIL_URL
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
-# The FROM statement above refers to an image with the base buildpacks already
-# in place. We then run the apply-buildpacks.py script here because, unlike our
-# `v2` image, this allows us to expose build-time env vars to your app.
-RUN /render/build-scripts/apply-buildpacks.py ${HEROKU_STACK}
+# Match Heroku Python 3.9 buildpack installer pins (required by unidecode 0.04.21 & setup.py sdists)
+RUN pip install --no-cache-dir "pip==23.0.1" "setuptools==57.5.0" "wheel==0.38.4"
 
-# Generate the combined CA bundle at build time using only verified PEM-formatted Russian root/sub certificates
-RUN python -c "exec('''import os, sys, traceback\n\
-try:\n\
-    try:\n\
-        import certifi\n\
-        ca_path = certifi.where()\n\
-    except ImportError:\n\
-        ca_path = '/etc/ssl/certs/ca-certificates.crt'\n\
-    d = '/app/tinkoff_merchant/certs'\n\
-    if not os.path.exists(d):\n\
-        d = os.path.abspath('tinkoff_merchant/certs')\n\
-    f_out = os.path.join(d, 'combined_ca.pem')\n\
-    default_certs = open(ca_path, 'r', encoding='utf-8').read()\n\
-    custom_certs = []\n\
-    if os.path.exists(d):\n\
-        for f in os.listdir(d):\n\
-            if (f.endswith('.pem') or f.endswith('.crt')) and f != 'combined_ca.pem':\n\
-                with open(os.path.join(d, f), 'r', encoding='utf-8', errors='ignore') as file:\n\
-                    content = file.read()\n\
-                    if '-----BEGIN CERTIFICATE-----' in content:\n\
-                        custom_certs.append(content.strip())\n\
-    open(f_out, 'w', encoding='utf-8').write(default_certs + (chr(10)*2) + (chr(10)*2).join(custom_certs))\n\
-    print('Generated Docker CA bundle successfully at:', f_out)\n\
-except Exception as e:\n\
-    traceback.print_exc()\n\
-    sys.exit(1)''')"
+# Install and patch Python dependencies BEFORE copying app source so this layer stays cached
+COPY requirements.txt bin/wagtail_nbsp.patch /tmp/build/
+RUN pip install --no-cache-dir -r /tmp/build/requirements.txt && \
+    pip install --no-cache-dir --no-dependencies django-session-header && \
+    pip install --no-cache-dir "Pillow~=6.2.2" && \
+    python -m pypatch.command apply /tmp/build/wagtail_nbsp.patch wagtail && \
+    grep -q "form-feeds" /opt/venv/lib/python3.9/site-packages/wagtail/admin/rich_text/converters/html_to_contentstate.py && \
+    python -m compileall -q /opt/venv/src /opt/venv/lib/python3.9/site-packages/wagtail && \
+    rm -rf /tmp/build
 
-# We strongly recommend that you package a Procfile with your application, but
-# if you don't, we'll try to guess one for you. If this is incorrect, please
-# add a Procfile that tells us what you need us to run.
-RUN if [[ -f /app/Procfile ]]; then \
-  /render/build-scripts/create-process-types "/app/Procfile"; \
-fi;
+ENV PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY . /app
+COPY --from=geoip /geoip /app/geoip
 
-# For running the app, we use a clean base image and also one without Ubuntu development packages
-# https://devcenter.heroku.com/articles/heroku-20-stack#heroku-20-docker-image
-FROM ghcr.io/renderinc/heroku-app-runner:${HEROKU_STACK} AS runner
+# Strip MaxMind credentials, build combined Russian + Mozilla CA bundle, and Gzip-only staticfiles (100% DB-free)
+RUN rm -f /app/GeoIP.conf && \
+    python tools/generate_certs.py && \
+    test -s /app/tinkoff_merchant/certs/combined_ca.pem && \
+    DJANGO_SETTINGS_MODULE=le_francais.settings.production python manage.py collectstatic --noinput --ignore "*.map"
+
+# -----------------------------------------------------------------------------
+
+FROM python:3.9.16-slim-bullseye AS runner
 
 USER root
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends rsync openssh-client && \
-    rm -rf /var/lib/apt/lists/*
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        rsync \
+        openssh-client \
+        ffmpeg \
+        libpq5 \
+        libjpeg62-turbo \
+        libfreetype6 \
+        libwebp6 \
+        libwebpmux3 \
+        libwebpdemux2 \
+        libtiff5 && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 1000 appuser && \
+    useradd -m -u 1000 -g 1000 -s /bin/bash appuser
 
-# Here we copy your build artifacts from the build image to the runner so that
-# the image that we deploy to Render is smaller and, therefore, can start up
-# faster.
-COPY --from=builder --chown=1000:1000 /render /render/
-COPY --from=builder --chown=1000:1000 /app /app/
-COPY --from=builder --chown=1000:1000 /tmp/ffmpeg/bin /app/ffmpeg/
-ENV PATH="$PATH:/app/ffmpeg"
+COPY --from=builder --chown=1000:1000 /opt/venv /opt/venv
+COPY --from=builder --chown=1000:1000 /app /app
 
-# Here we're switching to a non-root user in the container to remove some categories
-# of container-escape attack.
+ENV PATH="/opt/venv/bin:/app/.heroku/python/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PORT=10000 \
+    WEB_CONCURRENCY=4 \
+    FORWARDED_ALLOW_IPS="*"
+
+# Preserve /app/.heroku/python/bin/python3 for Render preDeployCommand, 5 Cron Jobs, and bin/*.sh
+RUN mkdir -p /app/.heroku && \
+    ln -s /opt/venv /app/.heroku/python && \
+    chown -hR 1000:1000 /app/.heroku && \
+    /app/.heroku/python/bin/python3 -c "import sys, psycopg2, maxminddb, lxml, cryptography, bcrypt, nacl, grpc; assert 'site-packages' in ' '.join(sys.path); from PIL import Image, ImageFont, features; missing = [f for f in ('freetype2', 'webp', 'jpg', 'zlib', 'libtiff') if not features.check(f)]; assert not missing, missing" && \
+    ffmpeg -version >/dev/null && \
+    ffprobe -version >/dev/null
+
 USER 1000:1000
 WORKDIR /app
 
-# This sources all /app/.profile.d/*.sh files before process start.
-# These are created by buildpacks, and you probably don't have to worry about this.
-# https://devcenter.heroku.com/articles/buildpack-api#profile-d-scripts
-ENTRYPOINT [ "/render/setup-env" ]
-
-# 3. By default, we run the 'web' process type defined in the app's Procfile
-# You may override the process type that is run by replacing 'web' with another
-# process type name in the CMD line below. That process type must have been
-# defined in the app's Procfile during build.
-CMD [ "/render/process/web" ]
+CMD ["gunicorn", "le_francais.wsgi", "--log-file", "-"]

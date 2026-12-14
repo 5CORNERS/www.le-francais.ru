@@ -1,10 +1,24 @@
 from __future__ import absolute_import, unicode_literals
 
+from whitenoise.compress import Compressor
+
 from .base import *
 
 DEBUG = False
 
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STATICFILES_STORAGE = 'le_francais.storage.GzipManifestStaticFilesStorage'
+
+WHITENOISE_SKIP_COMPRESS_EXTENSIONS = Compressor.SKIP_COMPRESS_EXTENSIONS + (
+    'map',
+    'mp3',
+    'ogg',
+    'm4a',
+    'wav',
+    'mp4',
+    'webm',
+    'pdf',
+    'bcmap',
+)
 
 WHITENOISE_MAX_AGE = 31557600
 
