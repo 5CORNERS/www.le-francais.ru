@@ -25,11 +25,26 @@ let timerId;
 let adfinity19614MaxWidth = null;
 let adfinityDataTrapInstalled = false;
 
-function filterAdfinityContainers(containers, maxWidth) {
-    if (!Array.isArray(containers) || !maxWidth || maxWidth <= 0) {
+function isAdfinity19614Code(code) {
+    return typeof code === 'string' && (
+        code.indexOf('19614_') === 0 || code.indexOf('adfox_17884441478529963') === 0
+    );
+}
+
+function filterAdfinitySizesList(sizes, maxWidth) {
+    if (!Array.isArray(sizes) || !maxWidth || maxWidth <= 0) {
+        return sizes;
+    }
+    const filtered = sizes.filter(s => Array.isArray(s) && Number(s[0]) <= maxWidth);
+    return filtered.length ? filtered : sizes;
+}
+
+function filterAdfinityContainers(containersOrMap, maxWidth) {
+    if (!containersOrMap || typeof containersOrMap !== 'object' || !maxWidth || maxWidth <= 0) {
         return;
     }
-    containers.forEach(container => {
+    const list = Array.isArray(containersOrMap) ? containersOrMap : Object.values(containersOrMap);
+    list.forEach(container => {
         const adUnit = container && container.params && container.params.adUnit;
         if (!adUnit || !Array.isArray(adUnit.sizes)) {
             return;
@@ -37,34 +52,86 @@ function filterAdfinityContainers(containers, maxWidth) {
         if (!Array.isArray(adUnit._origSizes)) {
             adUnit._origSizes = adUnit.sizes.slice();
         }
-        const filtered = adUnit._origSizes.filter(s => Array.isArray(s) && Number(s[0]) <= maxWidth);
-        if (filtered.length) {
-            adUnit.sizes = filtered;
-        }
+        adUnit.sizes = filterAdfinitySizesList(adUnit._origSizes, maxWidth);
     });
 }
 
 function applyAdfinity19614Config(cfg, maxWidth) {
-    if (!cfg || !cfg.format) {
+    if (!cfg || typeof cfg !== 'object') {
         return;
     }
-    if (cfg.format.creativeManager && Array.isArray(cfg.format.creativeManager.creatives)) {
-        filterAdfinityContainers(cfg.format.creativeManager.creatives, maxWidth);
+    const fmt = (cfg.format && typeof cfg.format === 'object') ? cfg.format : cfg;
+    if (fmt.creativeManager && fmt.creativeManager.creatives) {
+        filterAdfinityContainers(fmt.creativeManager.creatives, maxWidth);
     }
-    if (cfg.format.manager && Array.isArray(cfg.format.manager.containers)) {
-        filterAdfinityContainers(cfg.format.manager.containers, maxWidth);
+    if (fmt.manager && fmt.manager.containers) {
+        filterAdfinityContainers(fmt.manager.containers, maxWidth);
     }
 }
 
 function applyAdfinity19614Data(data, maxWidth) {
-    if (!data || !Array.isArray(data.blocks)) {
+    if (!data || !data.blocks || typeof data.blocks !== 'object') {
         return;
     }
-    data.blocks.forEach(block => {
-        if (block && String(block.id) === '19614') {
-            applyAdfinity19614Config(block, maxWidth);
-        }
-    });
+    if (Array.isArray(data.blocks)) {
+        data.blocks.forEach(block => {
+            if (block && String(block.id) === '19614') {
+                applyAdfinity19614Config(block, maxWidth);
+            }
+        });
+    } else if (data.blocks['19614']) {
+        applyAdfinity19614Config(data.blocks['19614'], maxWidth);
+    }
+}
+
+function installAdfinity19614HbHooks() {
+    const hbs = window.adfinity &&
+        window.adfinity.modules &&
+        window.adfinity.modules.plugins &&
+        window.adfinity.modules.plugins.headerBidding &&
+        window.adfinity.modules.plugins.headerBidding.HeaderBiddingService;
+    if (hbs && typeof hbs.initHB === 'function' && !hbs.__patched19614) {
+        const origInitHB = hbs.initHB.bind(hbs);
+        hbs.initHB = function (containerId, adUnitCfg) {
+            if (adfinity19614MaxWidth > 0 && isAdfinity19614Code(containerId) && adUnitCfg && Array.isArray(adUnitCfg.sizes)) {
+                adUnitCfg = Object.assign({}, adUnitCfg, {
+                    sizes: filterAdfinitySizesList(adUnitCfg.sizes, adfinity19614MaxWidth)
+                });
+            }
+            return origInitHB(containerId, adUnitCfg);
+        };
+        hbs.__patched19614 = true;
+    }
+
+    const hb = window.Ya && window.Ya.headerBidding;
+    if (hb && typeof hb.pushAdUnits === 'function' && !hb.__patched19614) {
+        const origPushAdUnits = hb.pushAdUnits.bind(hb);
+        hb.pushAdUnits = function (units) {
+            if (adfinity19614MaxWidth > 0 && Array.isArray(units)) {
+                units = units.map(u => {
+                    if (u && isAdfinity19614Code(u.code) && Array.isArray(u.sizes)) {
+                        return Object.assign({}, u, {
+                            sizes: filterAdfinitySizesList(u.sizes, adfinity19614MaxWidth)
+                        });
+                    }
+                    return u;
+                });
+            }
+            return origPushAdUnits(units);
+        };
+        hb.__patched19614 = true;
+    }
+
+    if (adfinity19614MaxWidth > 0 && window.YaHeaderBiddingSettings && Array.isArray(window.YaHeaderBiddingSettings.adUnits)) {
+        window.YaHeaderBiddingSettings.adUnits.forEach(u => {
+            if (u && isAdfinity19614Code(u.code) && Array.isArray(u.sizes)) {
+                if (!Array.isArray(u._origSizes)) {
+                    u._origSizes = u.sizes.slice();
+                }
+                u.sizes = filterAdfinitySizesList(u._origSizes, adfinity19614MaxWidth);
+            }
+        });
+    }
 }
 
 function patchAdfinityBlock19614Sizes(maxWidth) {
@@ -91,6 +158,7 @@ function patchAdfinityBlock19614Sizes(maxWidth) {
                     if (adfinity19614MaxWidth) {
                         applyAdfinity19614Data(val, adfinity19614MaxWidth);
                     }
+                    setTimeout(installAdfinity19614HbHooks, 0);
                 }
             });
         } catch (e) {
@@ -98,14 +166,27 @@ function patchAdfinityBlock19614Sizes(maxWidth) {
         }
     }
 
-    const app = window.adfinityAppInstance;
-    const cs = app && app.configService;
-    if (cs) {
-        if (typeof cs.getBlockConfigById === 'function') {
-            applyAdfinity19614Config(cs.getBlockConfigById('19614'), limit);
+    installAdfinity19614HbHooks();
+
+    const app = (window.__ADF_APP_BOOTSTRAP__ && window.__ADF_APP_BOOTSTRAP__.instance) || window.adfinityAppInstance;
+    if (app) {
+        const cs = app.configService;
+        if (cs) {
+            if (typeof cs.getBlockConfigById === 'function') {
+                applyAdfinity19614Config(cs.getBlockConfigById('19614'), limit);
+            }
+            if (typeof cs.getRawConfig === 'function') {
+                applyAdfinity19614Data(cs.getRawConfig(), limit);
+            }
         }
-        if (typeof cs.getRawConfig === 'function') {
-            applyAdfinity19614Data(cs.getRawConfig(), limit);
+        const ef = (app.dependencies && app.dependencies.entityFactory) || app.entityFactory;
+        if (ef && ef.instances && typeof ef.instances.forEach === 'function') {
+            ef.instances.forEach((inst, key) => {
+                const k = String(key);
+                if ((k === '19614' || k.indexOf('19614_') === 0) && inst && inst.config) {
+                    applyAdfinity19614Config(inst.config, limit);
+                }
+            });
         }
     }
 }
