@@ -39,6 +39,16 @@ function filterAdfinitySizesList(sizes, maxWidth) {
     return filtered.length ? filtered : sizes;
 }
 
+function filterAdfinityBidsList(bids, maxWidth) {
+    if (!Array.isArray(bids) || !maxWidth || maxWidth <= 0 || maxWidth >= 300) {
+        return bids;
+    }
+    return bids.filter(b => {
+        const name = b && typeof b.bidder === 'string' ? b.bidder.toLowerCase() : '';
+        return name !== 'mytarget' && name !== 'adriver';
+    });
+}
+
 function filterAdfinityContainers(containersOrMap, maxWidth) {
     if (!containersOrMap || typeof containersOrMap !== 'object' || !maxWidth || maxWidth <= 0) {
         return;
@@ -53,6 +63,12 @@ function filterAdfinityContainers(containersOrMap, maxWidth) {
             adUnit._origSizes = adUnit.sizes.slice();
         }
         adUnit.sizes = filterAdfinitySizesList(adUnit._origSizes, maxWidth);
+        if (Array.isArray(adUnit.bids)) {
+            if (!Array.isArray(adUnit._origBids)) {
+                adUnit._origBids = adUnit.bids.slice();
+            }
+            adUnit.bids = filterAdfinityBidsList(adUnit._origBids, maxWidth);
+        }
     });
 }
 
@@ -95,7 +111,8 @@ function installAdfinity19614HbHooks() {
         hbs.initHB = function (containerId, adUnitCfg) {
             if (adfinity19614MaxWidth > 0 && isAdfinity19614Code(containerId) && adUnitCfg && Array.isArray(adUnitCfg.sizes)) {
                 adUnitCfg = Object.assign({}, adUnitCfg, {
-                    sizes: filterAdfinitySizesList(adUnitCfg.sizes, adfinity19614MaxWidth)
+                    sizes: filterAdfinitySizesList(adUnitCfg.sizes, adfinity19614MaxWidth),
+                    bids: Array.isArray(adUnitCfg.bids) ? filterAdfinityBidsList(adUnitCfg.bids, adfinity19614MaxWidth) : adUnitCfg.bids
                 });
             }
             return origInitHB(containerId, adUnitCfg);
@@ -111,7 +128,8 @@ function installAdfinity19614HbHooks() {
                 units = units.map(u => {
                     if (u && isAdfinity19614Code(u.code) && Array.isArray(u.sizes)) {
                         return Object.assign({}, u, {
-                            sizes: filterAdfinitySizesList(u.sizes, adfinity19614MaxWidth)
+                            sizes: filterAdfinitySizesList(u.sizes, adfinity19614MaxWidth),
+                            bids: Array.isArray(u.bids) ? filterAdfinityBidsList(u.bids, adfinity19614MaxWidth) : u.bids
                         });
                     }
                     return u;
@@ -129,6 +147,12 @@ function installAdfinity19614HbHooks() {
                     u._origSizes = u.sizes.slice();
                 }
                 u.sizes = filterAdfinitySizesList(u._origSizes, adfinity19614MaxWidth);
+                if (Array.isArray(u.bids)) {
+                    if (!Array.isArray(u._origBids)) {
+                        u._origBids = u.bids.slice();
+                    }
+                    u.bids = filterAdfinityBidsList(u._origBids, adfinity19614MaxWidth);
+                }
             }
         });
     }
