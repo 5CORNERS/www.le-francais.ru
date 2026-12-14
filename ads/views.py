@@ -100,8 +100,8 @@ def _parse_creative_sizes(raw_sizes, max_width):
 
 def get_creative_dict(request) -> Dict:
     name = request.GET.get('ad_unit_name')
-    placements = request.GET.getlist('placement')
-    sizes = request.GET.getlist('sizes')
+    placements = [p for p in request.GET.getlist('placement') if p]
+    raw_sizes = [s for s in request.GET.getlist('sizes') if s]
     geoip = request.session.get('geoip') or {}
     country_code = geoip.get('country_code')
     city = geoip.get('city')
@@ -164,6 +164,10 @@ def get_creative_dict(request) -> Dict:
         line_items = line_items.filter(Q(placements_and_inverted=True) | Q(
             placements_and_arr__contains=placements, placements_and_inverted=False, placements_and_len=len(placements)
         ) | Q(placements_and__isnull=True))
+    else:
+        line_items = line_items.filter(
+            Q(placements_inverted=True) | Q(placements__isnull=True)
+        ).distinct()
 
     if request.user.is_authenticated:
         line_items = line_items.exclude(
@@ -241,19 +245,37 @@ def get_creative_dict(request) -> Dict:
         line_item_id__in=[li.pk for li in line_items_list], disable=False
     ).order_by('-line_item__priority')
 
-    sizes = _parse_creative_sizes(sizes, max_width)
+    sizes = _parse_creative_sizes(raw_sizes, max_width)
 
-    if sizes:
+    if raw_sizes and not sizes:
+        creatives_list = []
+    elif sizes:
         heights = [s['height'] for s in sizes if s['height'] is not None]
         heights.sort()
         max_height = heights[-1] if heights else 0
+        fixed_pairs = [(s['width'], s['height']) for s in sizes if not s['fluid']]
+        has_fluid_slot = any(s['fluid'] for s in sizes)
         creatives_list = list(filter(
-            lambda c: (((c.width, c.height) in [(s['width'], s['height']) for s in sizes]) or (c.fluid and [s['fluid'] for s in sizes] and (c.height is None or c.height == 0 or c.height <= max_height or max_height == 0))) and (c.width < max_width),
+            lambda c: (
+                (
+                    not c.fluid
+                    and c.width is not None
+                    and c.height is not None
+                    and (c.width, c.height) in fixed_pairs
+                    and c.width <= max_width
+                )
+                or (
+                    c.fluid
+                    and (has_fluid_slot or not c.iframe)
+                    and (c.height is None or c.height == 0 or max_height == 0 or c.height <= max_height)
+                    and c.width <= max_width
+                )
+            ),
             creatives
         ))
     else:
         creatives_list = list(filter(
-            lambda c: (c.width < max_width),
+            lambda c: (c.width is not None and c.width <= max_width),
             creatives
         ))
 

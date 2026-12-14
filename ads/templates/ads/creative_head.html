@@ -1,18 +1,25 @@
 <style>
     .container-{{ self.unique_class }} {
     {% if not fluid %}
+        {% if width %}
         width: {{ width }}px;
-        height: {{ height }}px;
-    {% else %}
-        {% if min_width %}
-            min-width: {{ min_width }}px;
-            max-width: {{ max_width }}px;
-        {% else %}
-            min-width: 100%;
         {% endif %}
-        {% if min_height %}
+        {% if height %}
+        height: {{ height }}px;
+        {% endif %}
+    {% else %}
+        width: 100%;
+        {% if max_width %}
+            max-width: {{ max_width }}px;
+            margin: 0 auto;
+        {% endif %}
+        {% if height %}
+            min-height: {{ height }}px;
+        {% elif min_height %}
             min-height: {{ min_height }}px;
+            {% if max_height %}
             max-height: {{ max_height }}px;
+            {% endif %}
         {% else %}
             min-height: 1px;
         {% endif %}

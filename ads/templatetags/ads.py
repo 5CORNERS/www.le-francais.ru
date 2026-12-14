@@ -204,11 +204,13 @@ def include_ad(ad_unit_name, ad_unit_placement_codes,
         sizes_list = []
     try:
         if isinstance(ad_unit_placement_codes, list):
-            pass
+            ad_unit_placement_codes = json.dumps([p for p in ad_unit_placement_codes if p])
+        elif ad_unit_placement_codes:
+            ad_unit_placement_codes = json.dumps([p for p in ad_unit_placement_codes.split('|') if p])
         else:
-            ad_unit_placement_codes = json.dumps(ad_unit_placement_codes.split('|'))
-    except:
-        ad_unit_placement_codes = []
+            ad_unit_placement_codes = '[]'
+    except Exception:
+        ad_unit_placement_codes = '[]'
 
     return {
         'ad_unit_placement_codes': ad_unit_placement_codes,

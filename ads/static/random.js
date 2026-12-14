@@ -10,9 +10,9 @@ let observer = new IntersectionObserver((entries) => {
 
 function getSizes(data, containerWidth, viewPortWidth, containerHeight = Number.MAX_VALUE, viewPortHeight = Number.MAX_VALUE) {
     const mapping = data.find(m => (
-        m[0][0] === 'v' && m[0][1][0] <= viewPortWidth && m[0][1][1] <= viewPortHeight
-    ) || (m[0][0] === 'c' && m[0][1][0] <= containerWidth && m[0][1][1] <= containerHeight))
-    return mapping[1]
+        m[0][0] === 'v' && Number(m[0][1][0]) <= viewPortWidth && Number(m[0][1][1]) <= viewPortHeight
+    ) || (m[0][0] === 'c' && Number(m[0][1][0]) <= containerWidth && Number(m[0][1][1]) <= containerHeight))
+    return mapping ? mapping[1] : []
 }
 
 function includeAd(id) {
@@ -48,9 +48,13 @@ function loadAd(div) {
     let containerWidth = $div.parent().width();
     $div.data('container-width', containerWidth)
     let sizes = $div.data('sizes');
+    let hasSizeMapping = Array.isArray(sizes) && sizes.length > 0;
     let allowableSizes
-    if (Array.isArray(sizes) && sizes.length) {
+    if (hasSizeMapping) {
         allowableSizes = getSizes(sizes, containerWidth, window.innerWidth)
+        if (!allowableSizes.length) {
+            return
+        }
     }else{
         allowableSizes = []
     }

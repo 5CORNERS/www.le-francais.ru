@@ -184,7 +184,7 @@ class Creative(models.Model):
 
     @property
     def height(self):
-        if self._height is None:
+        if self._height is None and (self.image or self.image_url):
             self.save()
         return self._height
 
@@ -231,7 +231,7 @@ class Creative(models.Model):
             self._height = img.height
         elif self.fluid and self._height is not None:
             self._width = None
-        elif self.fluid or self.html:
+        elif self.fluid:
             self._width = None
             self._height = None
 
@@ -253,16 +253,22 @@ class Creative(models.Model):
         )
 
     def serve_head(self, request: HttpRequest, sizes):
-        if sizes:
-            max_width = max([s['width'] for s in sizes if not s['fluid']])
-            min_width = min([s['width'] for s in sizes if not s['fluid']])
-            max_height = max([s['height'] for s in sizes if not s['fluid']])
-            min_height = min([s['height'] for s in sizes if not s['fluid']])
+        non_fluid_sizes = [
+            s for s in (sizes or [])
+            if not s.get('fluid') and s.get('width') is not None
+        ]
+        if non_fluid_sizes:
+            max_width = max([s['width'] for s in non_fluid_sizes])
+            min_width = min([s['width'] for s in non_fluid_sizes])
+            non_zero_heights = [s['height'] for s in non_fluid_sizes if s.get('height')]
+            max_height = max(non_zero_heights) if non_zero_heights else None
+            min_height = min(non_zero_heights) if non_zero_heights else None
         else:
             max_width = None
             min_width = None
             max_height = None
             min_height = None
+        head_width = self._width if (self.html and not self.image and not self.image_url) else self.width
         return render_to_string(
             'ads/creative_head.html',
             dict(
@@ -271,7 +277,7 @@ class Creative(models.Model):
                 min_width=min_width,
                 max_height=max_height,
                 min_height=min_height,
-                width=self.width,
+                width=head_width,
                 height=self.height,
                 fluid=self.fluid
             ),
