@@ -1,11 +1,22 @@
 <style>
     .container-{{ self.unique_class }} {
     {% if not fluid %}
-        {% if width %}
-        width: {{ width }}px;
-        {% endif %}
-        {% if height %}
-        height: {{ height }}px;
+        {% if self.html and not self.iframe %}
+            {% if width %}
+            width: {{ width }}px;
+            max-width: 100%;
+            overflow-x: hidden;
+            {% endif %}
+            {% if height %}
+            min-height: {{ height }}px;
+            {% endif %}
+        {% else %}
+            {% if width %}
+            width: {{ width }}px;
+            {% endif %}
+            {% if height %}
+            height: {{ height }}px;
+            {% endif %}
         {% endif %}
     {% else %}
         width: 100%;

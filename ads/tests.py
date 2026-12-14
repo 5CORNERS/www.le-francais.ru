@@ -191,11 +191,12 @@ class AdminCombinedFieldsTestCase(TestCase):
 
 import importlib
 import json
+import re
 from django.apps import apps as django_apps
 from django.db import connection
 from ads.models import Placement
 from ads.templatetags.ads import include_ad
-from home.models import PageLayoutAdvertisementSnippet
+from home.models import Mapping, PageLayoutAdvertisementSnippet
 
 
 class AdfinityBlockSizingAndTargetingTestCase(TestCase):
@@ -258,6 +259,34 @@ class AdfinityBlockSizingAndTargetingTestCase(TestCase):
             fluid=False,
             _width=300,
             _height=600,
+            priority=300,
+        )
+        self.sidebar_creative_250 = Creative.objects.create(
+            name='Adfinity-Sidebar-250x250',
+            line_item=self.sidebar_li,
+            html='<div class="adfinity_block_19614"></div>',
+            fluid=False,
+            _width=250,
+            _height=250,
+            priority=250,
+        )
+        self.sidebar_creative_240 = Creative.objects.create(
+            name='Adfinity-Sidebar-240x400',
+            line_item=self.sidebar_li,
+            html='<div class="adfinity_block_19614"></div>',
+            fluid=False,
+            _width=240,
+            _height=400,
+            priority=240,
+        )
+        self.sidebar_creative_160 = Creative.objects.create(
+            name='Adfinity-Sidebar-160x600',
+            line_item=self.sidebar_li,
+            html='<div class="adfinity_block_19614"></div>',
+            fluid=False,
+            _width=160,
+            _height=600,
+            priority=160,
         )
 
     def _make_request(self, params):
@@ -300,9 +329,27 @@ class AdfinityBlockSizingAndTargetingTestCase(TestCase):
             request, [{'width': 300, 'height': 600, 'fluid': False}]
         )
         self.assertIn('width: 300px;', sidebar_head)
-        self.assertIn('height: 600px;', sidebar_head)
+        self.assertIn('max-width: 100%;', sidebar_head)
+        self.assertIn('overflow-x: hidden;', sidebar_head)
+        self.assertIn('min-height: 600px;', sidebar_head)
+        self.assertIsNone(re.search(r'(?<!min-)height:\s*600px;', sidebar_head))
         self.assertNotIn('1px', sidebar_head)
         self.assertNotIn('Nonepx', sidebar_head)
+
+        image_creative = Creative.objects.create(
+            name='Fixed Image Banner',
+            line_item=self.sidebar_li,
+            image_click_through_url='https://example.com',
+            fluid=False,
+            _width=336,
+            _height=280,
+        )
+        image_head = image_creative.serve_head(
+            request, [{'width': 336, 'height': 280, 'fluid': False}]
+        )
+        self.assertIn('width: 336px;', image_head)
+        self.assertRegex(image_head, r'(?<!min-)height:\s*280px;')
+        self.assertNotIn('min-height: 280px;', image_head)
 
         unsized_non_fluid = Creative.objects.create(
             name='Unsized Non-Fluid HTML',
@@ -353,7 +400,7 @@ class AdfinityBlockSizingAndTargetingTestCase(TestCase):
         request = self._make_request({
             'ad_unit_name': 'lf_fr_article_rsb_01',
             'placement': ['sidebar'],
-            'sizes': ['300x600:false', '300x250:false'],
+            'sizes': ['300x600:false', '300x250:false', '250x250:false', '240x400:false', '160x600:false'],
             'max_width': '300',
             'page_view_id': 'pv-sidebar-300',
         })
@@ -361,26 +408,68 @@ class AdfinityBlockSizingAndTargetingTestCase(TestCase):
         self.assertFalse(res['empty'])
         self.assertIn('adfinity_block_19614', res['body_html'])
         self.assertIn('width: 300px;', res['head_html'])
-        self.assertIn('height: 600px;', res['head_html'])
+        self.assertIn('min-height: 600px;', res['head_html'])
 
-    def test_get_creative_dict_narrow_sidebar_240px_returns_empty(self):
+    def test_get_creative_dict_narrow_forum_260px_selects_250x250(self):
+        request = self._make_request({
+            'ad_unit_name': 'lf_fr_topic_rsb_01',
+            'placement': ['sidebar'],
+            'sizes': ['250x250:false', '240x400:false', '160x600:false'],
+            'max_width': '260',
+            'page_view_id': 'pv-forum-260',
+        })
+        res = get_creative_dict(request)
+        self.assertFalse(res['empty'])
+        self.assertIn('adfinity_block_19614', res['body_html'])
+        self.assertIn('width: 250px;', res['head_html'])
+        self.assertIn('min-height: 250px;', res['head_html'])
+
+    def test_get_creative_dict_narrow_sidebar_240px_selects_240x400(self):
+        request = self._make_request({
+            'ad_unit_name': 'lf_fr_conjindex_rsb_01',
+            'placement': ['sidebar'],
+            'sizes': ['300x600:false', '300x250:false', '250x250:false', '240x400:false', '160x600:false'],
+            'max_width': '240',
+            'page_view_id': 'pv-sidebar-240',
+        })
+        res = get_creative_dict(request)
+        self.assertFalse(res['empty'])
+        self.assertIn('adfinity_block_19614', res['body_html'])
+        self.assertIn('width: 240px;', res['head_html'])
+        self.assertIn('min-height: 400px;', res['head_html'])
+
+    def test_get_creative_dict_narrow_forum_205px_selects_160x600(self):
+        request = self._make_request({
+            'ad_unit_name': 'lf_fr_topic_rsb_01',
+            'placement': ['sidebar'],
+            'sizes': ['240x400:false', '160x600:false', '120x600:false'],
+            'max_width': '205',
+            'page_view_id': 'pv-forum-205',
+        })
+        res = get_creative_dict(request)
+        self.assertFalse(res['empty'])
+        self.assertIn('adfinity_block_19614', res['body_html'])
+        self.assertIn('width: 160px;', res['head_html'])
+        self.assertIn('min-height: 600px;', res['head_html'])
+
+    def test_get_creative_dict_too_narrow_sidebar_140px_returns_empty(self):
+        request = self._make_request({
+            'ad_unit_name': 'lf_fr_topic_rsb_01',
+            'placement': ['sidebar'],
+            'sizes': ['240x400:false', '160x600:false', '120x600:false'],
+            'max_width': '140',
+            'page_view_id': 'pv-forum-140',
+        })
+        res = get_creative_dict(request)
+        self.assertTrue(res['empty'])
+
+    def test_get_creative_dict_wide_only_slot_at_240px_returns_empty(self):
         request = self._make_request({
             'ad_unit_name': 'lf_fr_conjindex_rsb_01',
             'placement': ['sidebar'],
             'sizes': ['300x600:false', '300x250:false'],
             'max_width': '240',
-            'page_view_id': 'pv-sidebar-240',
-        })
-        res = get_creative_dict(request)
-        self.assertTrue(res['empty'])
-
-    def test_get_creative_dict_narrow_forum_260px_returns_empty(self):
-        request = self._make_request({
-            'ad_unit_name': 'lf_fr_topic_rsb_01',
-            'placement': ['sidebar'],
-            'sizes': ['250x250:false', '160x600:false'],
-            'max_width': '260',
-            'page_view_id': 'pv-forum-260',
+            'page_view_id': 'pv-wide-only-240',
         })
         res = get_creative_dict(request)
         self.assertTrue(res['empty'])
@@ -636,6 +725,147 @@ class AdfinityMigration0031TestCase(TestCase):
         self.assertEqual(
             snip_conj_bot.sizes_json,
             [[['c', ['300', '0']], [[300, 600, False]]]],
+        )
+
+
+class AdfinityMigration0032TestCase(TestCase):
+    def test_migration_0032_forward_and_reverse(self):
+        mig = importlib.import_module('ads.migrations.0032_enable_narrow_adfinity_sidebar_tiers')
+
+        sidebar_li, _ = LineItem.objects.get_or_create(
+            name='Adfinity Sidebar',
+            defaults={'priority': 100, 'placements_inverted': False},
+        )
+        c_sb_1 = Creative.objects.create(
+            name='Adfinity-Sidebar',
+            line_item=sidebar_li,
+            html='<div class="adfinity_block_19614"></div>',
+            fluid=False,
+            _width=300,
+            _height=600,
+            disable=False,
+            priority=0,
+        )
+        c_sb_2 = Creative.objects.create(
+            name='Adfinity-Sidebar',
+            line_item=sidebar_li,
+            html='<div class="adfinity_block_19614"></div>',
+            fluid=False,
+            _width=300,
+            _height=600,
+            disable=True,
+            priority=0,
+        )
+
+        forum_mapping, _ = Mapping.objects.get_or_create(
+            name='forumSidebar',
+            defaults={'script': ''},
+        )
+        page_mapping, _ = Mapping.objects.get_or_create(
+            name='pageSidebar',
+            defaults={'script': ''},
+        )
+        conj_idx_snippet, _ = PageLayoutAdvertisementSnippet.objects.get_or_create(
+            code='lf_fr_conjindex_rsb_01',
+            defaults={
+                'name': 'Conjugation Index Sightbar',
+                'page_type': 'none',
+                'placement': 'none',
+            },
+        )
+
+        with connection.schema_editor() as schema_editor:
+            mig.forwards_func(django_apps, schema_editor)
+
+        creatives = list(
+            Creative.objects.filter(line_item=sidebar_li, html__icontains='adfinity_block_19614').order_by('id')
+        )
+        self.assertEqual(len(creatives), 4)
+        self.assertTrue(all(not c.disable and not c.fluid for c in creatives))
+        self.assertEqual(
+            {(c._width, c._height, c.priority) for c in creatives},
+            {
+                (300, 600, 300),
+                (250, 250, 250),
+                (240, 400, 240),
+                (160, 600, 160),
+            },
+        )
+        c_sb_1.refresh_from_db()
+        c_sb_2.refresh_from_db()
+        self.assertEqual((c_sb_1._width, c_sb_1._height, c_sb_1.priority, c_sb_1.disable), (300, 600, 300, False))
+        self.assertEqual((c_sb_2._width, c_sb_2._height, c_sb_2.priority, c_sb_2.disable), (250, 250, 250, False))
+
+        forum_mapping.refresh_from_db()
+        self.assertEqual(
+            forum_mapping.sizes_json,
+            [
+                [['v', ['1365', '0']], [[300, 600, False], [336, 280, False], [300, 250, False], [250, 250, False], [240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1218', '0']], [[300, 600, False], [300, 250, False], [250, 250, False], [240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1024', '0']], [[250, 250, False], [240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['768', '0']], [[240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['0', '0']], []],
+            ],
+        )
+
+        page_mapping.refresh_from_db()
+        self.assertEqual(
+            page_mapping.sizes_json,
+            [
+                [['v', ['1344', '0']], [[300, 600, False], [336, 280, False], [300, 250, False], [250, 250, False], [240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1200', '0']], [[300, 600, False], [300, 250, False], [250, 250, False], [240, 400, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['0', '0']], []],
+            ],
+        )
+
+        conj_idx_snippet.refresh_from_db()
+        self.assertEqual(
+            conj_idx_snippet.sizes_json,
+            [
+                [['v', ['768', '0']], [[300, 600, False], [300, 250, False], [250, 250, False], [240, 400, False], [160, 600, False]]],
+                [['v', ['0', '0']], []],
+            ],
+        )
+
+        with connection.schema_editor() as schema_editor:
+            mig.reverse_func(django_apps, schema_editor)
+
+        creatives_after_reverse = list(
+            Creative.objects.filter(line_item=sidebar_li, html__icontains='adfinity_block_19614').order_by('id')
+        )
+        self.assertEqual([c.id for c in creatives_after_reverse], [c_sb_1.id, c_sb_2.id])
+        c_sb_1.refresh_from_db()
+        c_sb_2.refresh_from_db()
+        self.assertEqual((c_sb_1._width, c_sb_1._height, c_sb_1.priority, c_sb_1.disable), (300, 600, 0, False))
+        self.assertEqual((c_sb_2._width, c_sb_2._height, c_sb_2.priority, c_sb_2.disable), (300, 600, 0, True))
+
+        forum_mapping.refresh_from_db()
+        self.assertEqual(
+            forum_mapping.sizes_json,
+            [
+                [['v', ['1365', '0']], [[300, 600, False], [336, 280, False], [300, 250, False], [250, 250, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1218', '0']], [[300, 600, False], [300, 250, False], [250, 250, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1024', '0']], [[250, 250, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['0', '0']], []],
+            ],
+        )
+
+        page_mapping.refresh_from_db()
+        self.assertEqual(
+            page_mapping.sizes_json,
+            [
+                [['v', ['1344', '0']], [[300, 600, False], [336, 280, False], [300, 250, False], [250, 250, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['1200', '0']], [[300, 600, False], [300, 250, False], [250, 250, False], [160, 600, False], [120, 600, False]]],
+                [['v', ['0', '0']], []],
+            ],
+        )
+
+        conj_idx_snippet.refresh_from_db()
+        self.assertEqual(
+            conj_idx_snippet.sizes_json,
+            [
+                [['v', ['0', '0']], [[300, 250, False], [300, 600, False]]],
+            ],
         )
 
 
