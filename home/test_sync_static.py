@@ -250,9 +250,10 @@ class LeFrancaisSyncStaticTests(unittest.TestCase):
         with open(os.path.join(BASE_DIR, "Dockerfile"), "r", encoding="utf-8") as handle:
             text = handle.read()
 
-        self.assertIn("FROM python:3.9.16-slim-bullseye AS geoip", text)
-        self.assertIn("FROM python:3.9.16-slim-bullseye AS builder", text)
-        self.assertIn("FROM python:3.9.16-slim-bullseye AS runner", text)
+        self.assertIn("FROM python:3.9.25-slim-bookworm AS geoip", text)
+        self.assertIn("FROM python:3.9.25-slim-bookworm AS builder", text)
+        self.assertIn("FROM python:3.9.25-slim-bookworm AS runner", text)
+        self.assertNotIn("bullseye", text)
         self.assertNotIn("heroku-app-builder", text)
         self.assertNotIn("heroku-app-runner", text)
         self.assertNotIn("ARG DATABASE_URL", text)
@@ -282,10 +283,10 @@ class LeFrancaisSyncStaticTests(unittest.TestCase):
             "libpq5",
             "libjpeg62-turbo",
             "libfreetype6",
-            "libwebp6",
+            "libwebp7",
             "libwebpmux3",
             "libwebpdemux2",
-            "libtiff5",
+            "libtiff6",
             "ln -s /opt/venv /app/.heroku/python",
             "/app/.heroku/python/bin/python3",
             "WEB_CONCURRENCY=4",

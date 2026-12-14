@@ -1,9 +1,9 @@
-# Multi-stage native Python 3.9.16 build for Render (le-francais.ru / le-francais.online)
+# Multi-stage native Python 3.9 (Debian 12 Bookworm) build for Render (le-francais.ru / le-francais.online)
 # Stage 1: geoip   - cached MaxMind GeoLite2 database download (official pinned .deb)
 # Stage 2: builder - cached /opt/venv + DB-free CA bundle & Gzip-only collectstatic
 # Stage 3: runner  - slim runtime image compatible with web service, preDeployCommand, and Cron Jobs
 
-FROM python:3.9.16-slim-bullseye AS geoip
+FROM python:3.9.25-slim-bookworm AS geoip
 
 ARG GEOIPUPDATE_VERSION=7.1.1
 
@@ -28,7 +28,7 @@ RUN mkdir -p /geoip && \
 
 # -----------------------------------------------------------------------------
 
-FROM python:3.9.16-slim-bullseye AS builder
+FROM python:3.9.25-slim-bookworm AS builder
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -40,9 +40,9 @@ RUN apt-get update && \
         libpq-dev \
         zlib1g-dev \
         libjpeg62-turbo-dev \
-        libfreetype6-dev \
+        libfreetype-dev \
         libwebp-dev \
-        libtiff5-dev && \
+        libtiff-dev && \
     rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
@@ -74,7 +74,7 @@ RUN rm -f /app/GeoIP.conf && \
 
 # -----------------------------------------------------------------------------
 
-FROM python:3.9.16-slim-bullseye AS runner
+FROM python:3.9.25-slim-bookworm AS runner
 
 USER root
 RUN apt-get update && \
@@ -86,10 +86,10 @@ RUN apt-get update && \
         libpq5 \
         libjpeg62-turbo \
         libfreetype6 \
-        libwebp6 \
+        libwebp7 \
         libwebpmux3 \
         libwebpdemux2 \
-        libtiff5 && \
+        libtiff6 && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd -g 1000 appuser && \
     useradd -m -u 1000 -g 1000 -s /bin/bash appuser
