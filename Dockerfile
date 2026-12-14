@@ -95,6 +95,11 @@ fi;
 # https://devcenter.heroku.com/articles/heroku-20-stack#heroku-20-docker-image
 FROM ghcr.io/renderinc/heroku-app-runner:${HEROKU_STACK} AS runner
 
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends rsync openssh-client && \
+    rm -rf /var/lib/apt/lists/*
+
 # Here we copy your build artifacts from the build image to the runner so that
 # the image that we deploy to Render is smaller and, therefore, can start up
 # faster.
