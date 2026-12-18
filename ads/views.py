@@ -5,16 +5,18 @@ from typing import Dict, List
 
 from dateutil.parser import isoparse
 from django.contrib.postgres.aggregates import ArrayAgg
+from django.db import router, transaction
 from django.db.models import F, Q, Count, Func
 from django.http import JsonResponse, HttpResponseNotFound, \
     HttpResponseRedirect, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.generic import RedirectView, TemplateView
+from user_sessions.models import Session as UserSession
 
 from .consts import LOG_TYPE_VIEW, LOG_TYPE_CLICK
 from .models import Creative, LineItem, Log
-from .utils import clear_session_data, calculate_times
+from .utils import clear_session_data, calculate_times, merge_ads_session_state
 
 
 class AdCounterRedirectView(RedirectView):
@@ -70,6 +72,33 @@ LABELS_EMPTY = {
     'datetime': None
 }
 
+IMAGE_CREATIVE_MIN_FIT_RATIO = 0.8
+
+
+def _is_image_creative(creative: Creative) -> bool:
+    return not creative.fluid and not creative.html and not creative.iframe
+
+
+def _matches_fixed_pairs(creative: Creative, fixed_pairs) -> bool:
+    cw = creative.width
+    ch = creative.height
+    if cw is None or ch is None:
+        return False
+    if (cw, ch) in fixed_pairs:
+        return True
+    if not _is_image_creative(creative):
+        return False
+    for sw, sh in fixed_pairs:
+        if sw is None or sh is None or sw <= 0 or sh <= 0:
+            continue
+        if (
+            sw * IMAGE_CREATIVE_MIN_FIT_RATIO <= cw <= sw
+            and sh * IMAGE_CREATIVE_MIN_FIT_RATIO <= ch <= sh
+        ):
+            return True
+    return False
+
+
 def _parse_creative_sizes(raw_sizes, max_width):
     fixed_width_sizes = []
     fluid_sizes = []
@@ -111,6 +140,7 @@ def get_creative_dict(request) -> Dict:
     except (ValueError, TypeError):
         max_width = 10000
     page_view_id = request.GET.get('page_view_id')
+    exclude_labels = [l for l in request.GET.getlist('exclude_labels') if l]
     now = timezone.now()
     now_isoformat = now.isoformat()
     line_items = LineItem.objects.filter(disable=False).order_by('-priority')
@@ -222,80 +252,107 @@ def get_creative_dict(request) -> Dict:
 
     line_items_list:List[LineItem] = list(line_items)
 
-    # cappings filtering
-    cappings = session.get('ads_cappings', {})
-    if request.user.is_staff:
-        pass
-    else:
-        line_items_list = list(filter(
-            lambda li: li.check_cappings(
-                [isoparse(t) for t in cappings.get(
-                    li.name,
-                    {
-                        'first_time': None,
-                        'last_time': None,
-                        'times': []
-                    }
-                )['times']]
-            ),
-            line_items_list
-        ))
+    def _select_and_record():
+        session_key = getattr(session, 'session_key', None)
+        if session_key and hasattr(session, 'decode'):
+            using = router.db_for_write(UserSession)
+            existing = (
+                UserSession.objects.using(using)
+                .select_for_update()
+                .filter(session_key=session_key)
+                .first()
+            )
+            if existing is not None:
+                try:
+                    db_data = session.decode(existing.session_data)
+                except Exception:
+                    db_data = {}
+                merge_ads_session_state(session, db_data)
 
-    creatives = Creative.objects.select_related('line_item').filter(
-        line_item_id__in=[li.pk for li in line_items_list], disable=False
-    ).order_by('-line_item__priority')
+        # cappings filtering
+        cappings = session.get('ads_cappings', {})
+        if not isinstance(cappings, dict):
+            cappings = {}
+        if request.user.is_staff:
+            eligible_line_items = list(line_items_list)
+        else:
+            eligible_line_items = list(filter(
+                lambda li: li.check_cappings(
+                    [isoparse(t) for t in cappings.get(
+                        li.name,
+                        {
+                            'first_time': None,
+                            'last_time': None,
+                            'times': []
+                        }
+                    )['times']]
+                ),
+                line_items_list
+            ))
 
-    sizes = _parse_creative_sizes(raw_sizes, max_width)
+        creatives = Creative.objects.select_related('line_item').filter(
+            line_item_id__in=[li.pk for li in eligible_line_items], disable=False
+        ).order_by('-line_item__priority')
 
-    if raw_sizes and not sizes:
-        creatives_list = []
-    elif sizes:
-        heights = [s['height'] for s in sizes if s['height'] is not None]
-        heights.sort()
-        max_height = heights[-1] if heights else 0
-        fixed_pairs = [(s['width'], s['height']) for s in sizes if not s['fluid']]
-        has_fluid_slot = any(s['fluid'] for s in sizes)
-        creatives_list = list(filter(
-            lambda c: (
-                (
-                    not c.fluid
-                    and c.width is not None
-                    and c.height is not None
-                    and (c.width, c.height) in fixed_pairs
-                    and c.width <= max_width
-                )
-                or (
-                    c.fluid
-                    and (has_fluid_slot or not c.iframe)
-                    and (c.height is None or c.height == 0 or max_height == 0 or c.height <= max_height)
-                    and c.width <= max_width
-                )
-            ),
-            creatives
-        ))
-    else:
-        creatives_list = list(filter(
-            lambda c: (c.width is not None and c.width <= max_width),
-            creatives
-        ))
+        sizes = _parse_creative_sizes(raw_sizes, max_width)
 
-    # labels filtering
-    used_labels: dict = session.get('ads_labels', {})
-    if page_view_id in used_labels.keys():
-        labels = used_labels[page_view_id]['labels']
-        creatives_list = list(filter(
-            lambda x: not (set(x.labels) & set(labels)
-                           or set(x.line_item.labels) & set(labels)),
-        creatives_list
-        ))
-    else:
-        used_labels[page_view_id] = {
-            'labels': [],
-            'datetime': None
-        }
-        used_labels[page_view_id]['datetime'] = now_isoformat
+        if raw_sizes and not sizes:
+            creatives_list = []
+        elif sizes:
+            heights = [s['height'] for s in sizes if s['height'] is not None]
+            heights.sort()
+            max_height = heights[-1] if heights else 0
+            fixed_pairs = [(s['width'], s['height']) for s in sizes if not s['fluid']]
+            has_fluid_slot = any(s['fluid'] for s in sizes)
+            creatives_list = list(filter(
+                lambda c: (
+                    (
+                        not c.fluid
+                        and _matches_fixed_pairs(c, fixed_pairs)
+                        and c.width <= max_width
+                    )
+                    or (
+                        c.fluid
+                        and (has_fluid_slot or not c.iframe)
+                        and (c.height is None or c.height == 0 or max_height == 0 or c.height <= max_height)
+                        and c.width <= max_width
+                    )
+                ),
+                creatives
+            ))
+        else:
+            creatives_list = list(filter(
+                lambda c: (c.width is not None and c.width <= max_width),
+                creatives
+            ))
 
-    if creatives_list:
+        # labels filtering
+        used_labels: dict = session.get('ads_labels', {})
+        if not isinstance(used_labels, dict):
+            used_labels = {}
+        session_page_labels = (
+            used_labels[page_view_id].get('labels', [])
+            if (page_view_id and page_view_id in used_labels and isinstance(used_labels[page_view_id], dict))
+            else []
+        )
+        blocked_labels = set(session_page_labels) | set(exclude_labels)
+        if blocked_labels:
+            creatives_list = list(filter(
+                lambda x: not (set(x.labels) & blocked_labels
+                               or set(x.line_item.labels) & blocked_labels),
+                creatives_list
+            ))
+        if page_view_id and page_view_id not in used_labels:
+            used_labels[page_view_id] = {
+                'labels': [],
+                'datetime': now_isoformat
+            }
+
+        if not creatives_list:
+            return None, {
+                'empty': True, 'was_on_pages': was_on_pages, 'was_on_conjugations': was_on_conjugations,
+                'cappings': cappings, 'sizes': sizes, 'used_labels': used_labels, 'page_view_id': page_view_id
+            }
 
         chosen_line_items = list(set(c.line_item for c in creatives_list))
         chosen_line_items.sort(key=lambda item: item.priority, reverse=True)
@@ -320,68 +377,85 @@ def get_creative_dict(request) -> Dict:
         # storing labels
         chosen_labels = set(chosen_creative.labels) | set(
             chosen_creative.line_item.labels)
-        if chosen_labels:
-            used_labels[page_view_id]['labels'] = list(
-                set(used_labels[page_view_id]['labels']) | chosen_labels
-            )
-            used_labels[page_view_id]['datetime'] = now_isoformat
-        session['ads_labels'] = used_labels
+        if page_view_id:
+            if chosen_labels:
+                used_labels[page_view_id]['labels'] = list(
+                    set(used_labels[page_view_id]['labels']) | chosen_labels
+                )
+                used_labels[page_view_id]['datetime'] = now_isoformat
+            session['ads_labels'] = used_labels
 
         # storing cappings
-        try:
-            line_item_capping = cappings[chosen_creative.line_item.name]
-        except KeyError:
-            line_item_capping = {'first_time': now_isoformat,
-                                 'last_time': None,
-                                 'times': []
-                                 }
-        line_item_capping['last_time'] = now_isoformat
-        line_item_capping['times'].append(now_isoformat)
-        cappings[chosen_creative.line_item.name] = line_item_capping
+        existing_cap = cappings.get(chosen_creative.line_item.name)
+        if isinstance(existing_cap, dict):
+            line_item_capping = {
+                'first_time': existing_cap.get('first_time'),
+                'last_time': now_isoformat,
+                'times': list(existing_cap.get('times') or []) + [now_isoformat],
+            }
+        else:
+            line_item_capping = {
+                'first_time': now_isoformat,
+                'last_time': now_isoformat,
+                'times': [now_isoformat],
+            }
         cappings_day, cappings_week, cappings_month = calculate_times(line_item_capping['times'], now)
         if not request.user.is_staff or 'test' in request.GET:
+            cappings = dict(cappings)
+            cappings[chosen_creative.line_item.name] = line_item_capping
             session['ads_cappings'] = cappings
 
         clear_session_data(session)
         request.session = session
+        if session_key and hasattr(session, 'save'):
+            session.save()
 
-        geoip_dict = request.session.get('geoip', None)
-        if geoip_dict:
-            country = geoip_dict.get('country_name')
-            city = geoip_dict.get('city')
-        else:
-            country = None
-            city = None
-        log_object = Log.objects.create(
-            log_type=LOG_TYPE_VIEW,
-            creative=chosen_creative,
-            line_item=chosen_creative.line_item,
-            user=request.user if request.user.is_authenticated else None,
-            ip=session.ip,
-            country=country,
-            city=city,
-            ad_unit_name=name,
-            ad_unit_placements=placements,
-            utm_data={
-                "utm_campaign": chosen_creative.utm_campaign or chosen_creative.line_item.utm_campaign,
-                "utm_medium": chosen_creative.utm_medium or chosen_creative.line_item.utm_medium,
-                "utm_source": chosen_creative.utm_source or utm_source
-            },
-            capping_status_day=cappings_day,
-            capping_status_week=cappings_week,
-            capping_status_month=cappings_month
-        )
+        return (chosen_creative, chosen_labels, sizes, cappings_day, cappings_week, cappings_month), None
 
-        return {'empty': False,
-                'body_html': chosen_creative.serve_body(request, utm_source, log_object.pk),
-                'head_html': chosen_creative.serve_head(request, sizes),
-                'utm_source': utm_source, 'log_id': log_object.pk
-                }
+    if getattr(session, 'session_key', None) and hasattr(session, 'decode'):
+        with transaction.atomic(using=router.db_for_write(UserSession)):
+            selection, empty_result = _select_and_record()
     else:
-        return {
-            'empty': True, 'was_on_pages': was_on_pages, 'was_on_conjugations': was_on_conjugations,
-            'cappings': cappings, 'sizes': sizes, 'used_labels': used_labels, 'page_view_id': page_view_id
-        }
+        selection, empty_result = _select_and_record()
+
+    if empty_result is not None:
+        return empty_result
+
+    chosen_creative, chosen_labels, sizes, cappings_day, cappings_week, cappings_month = selection
+
+    geoip_dict = request.session.get('geoip', None)
+    if geoip_dict:
+        country = geoip_dict.get('country_name')
+        city = geoip_dict.get('city')
+    else:
+        country = None
+        city = None
+    log_object = Log.objects.create(
+        log_type=LOG_TYPE_VIEW,
+        creative=chosen_creative,
+        line_item=chosen_creative.line_item,
+        user=request.user if request.user.is_authenticated else None,
+        ip=session.ip,
+        country=country,
+        city=city,
+        ad_unit_name=name,
+        ad_unit_placements=placements,
+        utm_data={
+            "utm_campaign": chosen_creative.utm_campaign or chosen_creative.line_item.utm_campaign,
+            "utm_medium": chosen_creative.utm_medium or chosen_creative.line_item.utm_medium,
+            "utm_source": chosen_creative.utm_source or utm_source
+        },
+        capping_status_day=cappings_day,
+        capping_status_week=cappings_week,
+        capping_status_month=cappings_month
+    )
+
+    return {'empty': False,
+            'body_html': chosen_creative.serve_body(request, utm_source, log_object.pk),
+            'head_html': chosen_creative.serve_head(request, sizes),
+            'utm_source': utm_source, 'log_id': log_object.pk,
+            'labels': sorted(chosen_labels),
+            }
 
 def get_creative(request):
     creative_dict = get_creative_dict(request)

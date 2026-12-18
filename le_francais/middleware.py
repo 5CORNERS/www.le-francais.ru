@@ -29,11 +29,38 @@ except ImportError:
 # https://github.com/ryanhiebert/django-session-header
 
 
+class AdsMergingSessionStoreMixin(object):
+    def save(self, must_create=False):
+        if not must_create and self.session_key:
+            from django.db import router, transaction
+            from user_sessions.models import Session as UserSession
+            from ads.utils import merge_ads_session_state
+
+            session_data_dict = self._get_session(no_load=False)
+            using = router.db_for_write(UserSession)
+            with transaction.atomic(using=using):
+                existing = (
+                    UserSession.objects.using(using)
+                    .select_for_update()
+                    .filter(session_key=self.session_key)
+                    .first()
+                )
+                if existing is not None:
+                    try:
+                        db_data = self.decode(existing.session_data)
+                    except Exception:
+                        db_data = {}
+                    merge_ads_session_state(session_data_dict, db_data)
+                    ads_clear_session_data(session_data_dict)
+                return super(AdsMergingSessionStoreMixin, self).save(must_create=False)
+        return super(AdsMergingSessionStoreMixin, self).save(must_create=must_create)
+
+
 class SessionHeaderMiddleware(SessionMiddleware):
     def __init__(self, get_response=None):
         engine = import_module(settings.SESSION_ENGINE)
         super(SessionMiddleware, self).__init__(get_response)
-        bases = (SessionHeaderMixin, engine.SessionStore)
+        bases = (AdsMergingSessionStoreMixin, SessionHeaderMixin, engine.SessionStore)
         self.SessionStore = type('SessionStore', bases, {})
 
     def process_request(self, request):
@@ -64,9 +91,17 @@ class CsrfViewMiddleware(csrf.CsrfViewMiddleware):
 
 
 class CustomSessionMiddleware(SessionHeaderMiddleware):
+    def __init__(self, get_response=None):
+        super(CustomSessionMiddleware, self).__init__(get_response)
+        engine = import_module(settings.SESSION_ENGINE)
+        self.CustomSessionStore = type(
+            'CustomSessionStore',
+            (AdsMergingSessionStoreMixin, engine.SessionStore),
+            {},
+        )
+
     def process_request(self, request):
         super(SessionHeaderMiddleware, self).process_request(request)
-        engine = import_module(settings.SESSION_ENGINE)
         session_key = request.COOKIES.get(settings.SESSION_COOKIE_NAME, None)
         if request.META.get('HTTP_X_REAL_IP'):
             ip = request.META.get('HTTP_X_REAL_IP')
@@ -87,7 +122,7 @@ class CustomSessionMiddleware(SessionHeaderMiddleware):
         else:
             ip = 'UNKNOWN'
         ip = ip.split(',')[0]
-        request.session = engine.SessionStore(
+        request.session = self.CustomSessionStore(
             ip=ip,
             user_agent=request.META.get('HTTP_USER_AGENT', ''),
             session_key=session_key

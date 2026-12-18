@@ -869,4 +869,283 @@ class AdfinityMigration0032TestCase(TestCase):
         )
 
 
+from django.conf import settings
+from django.http import HttpResponse
+from le_francais.middleware import CustomSessionMiddleware
+
+
+class CappingAndLabelRuleTestCase(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='cap_label_tester', email='caplabel@test.com', password='password'
+        )
+        self.factory = RequestFactory()
+        self.middleware = CustomSessionMiddleware()
+        self.cookies_li = LineItem.objects.create(
+            name='CookiesTest',
+            priority=1000,
+            capping_day=4,
+            capping_week=7,
+            capping_month=15,
+            labels=['cookies'],
+            placements_inverted=True,
+        )
+        self.cookies_creative = Creative.objects.create(
+            name='cookie-336x280',
+            line_item=self.cookies_li,
+            image_click_through_url='https://example.com',
+            _width=336,
+            _height=280,
+            fluid=False,
+        )
+
+    def test_check_cappings_weekly_uses_in_week_not_in_month(self):
+        now = timezone.now()
+        # 7 views from 10-20 days ago: in_day=0, in_week=0, in_month=7 (< 15) -> should be allowed
+        old_month_times = [now - timedelta(days=10 + i) for i in range(7)]
+        self.assertTrue(self.cookies_li.check_cappings(old_month_times))
+
+        # 7 views within the last 5 days (3 today, 4 earlier in week): in_day=3 (<4), in_week=7 (>=7) -> capped
+        recent_week_times = (
+            [now - timedelta(hours=i + 1) for i in range(3)]
+            + [now - timedelta(days=2 + (i % 4), hours=i) for i in range(4)]
+        )
+        self.assertFalse(self.cookies_li.check_cappings(recent_week_times))
+
+        # 15 views spread across 30 days (<4 today, <7 this week, 15 in month) -> capped
+        month_times = (
+            [now - timedelta(days=2 + i) for i in range(3)]
+            + [now - timedelta(days=10 + i) for i in range(12)]
+        )
+        self.assertFalse(self.cookies_li.check_cappings(month_times))
+
+    def test_check_cappings_partial_fields_enforced(self):
+        now = timezone.now()
+        day_only_li = LineItem.objects.create(
+            name='DayOnlyCap',
+            capping_day=4,
+            capping_week=None,
+            capping_month=None,
+        )
+        today_times = [now - timedelta(minutes=10 * (i + 1)) for i in range(4)]
+        self.assertFalse(day_only_li.check_cappings(today_times))
+
+        no_caps_li = LineItem.objects.create(
+            name='NoCaps',
+            capping_day=None,
+            capping_week=None,
+            capping_month=None,
+        )
+        many_times = [now - timedelta(minutes=i + 1) for i in range(20)]
+        self.assertTrue(no_caps_li.check_cappings(many_times))
+
+    def _make_custom_session_request(self, params, session_key=None):
+        request = self.factory.get('/YWR2ZXJ0aXNlbWVudA/get-html/', params)
+        request.user = self.user
+        request.META['REMOTE_ADDR'] = '127.0.0.1'
+        if session_key:
+            request.COOKIES[settings.SESSION_COOKIE_NAME] = session_key
+        self.middleware.process_request(request)
+        if 'geoip' not in request.session:
+            request.session['geoip'] = {'country_code': 'RU', 'city': 'Moscow', 'country_name': 'Russia'}
+        return request
+
+    def test_stale_concurrent_session_save_does_not_erase_ads_labels_or_cappings(self):
+        # Step 1: initial page load creates a persisted session
+        init_req = self._make_custom_session_request({})
+        self.middleware.process_response(init_req, HttpResponse('ok'))
+        session_key = init_req.session.session_key
+        self.assertTrue(session_key)
+
+        # Step 2: two concurrent requests load the SAME session before either finishes
+        req_ad = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_01',
+                'sizes': ['336x280:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-race-1',
+            },
+            session_key=session_key,
+        )
+        req_slow_nav = self._make_custom_session_request({}, session_key=session_key)
+
+        # Step 3: ad slot 1 finishes and saves 'cookies' label + capping timestamp
+        res1 = get_creative_dict(req_ad)
+        self.assertFalse(res1['empty'])
+        self.assertEqual(res1.get('labels'), ['cookies'])
+        self.middleware.process_response(req_ad, HttpResponse('ad1'))
+
+        # Step 4: slow concurrent /api/nav/ request finishes later with stale session snapshot
+        self.middleware.process_response(req_slow_nav, HttpResponse('nav'))
+
+        # Step 5: ad slot 2 on the SAME page_view_id must NOT receive Cookies again,
+        # and Cookies capping count must still be persisted in session
+        req_ad_slot2 = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_inh',
+                'sizes': ['336x280:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-race-1',
+            },
+            session_key=session_key,
+        )
+        res2 = get_creative_dict(req_ad_slot2)
+        self.assertTrue(res2['empty'])
+        self.assertIn('CookiesTest', req_ad_slot2.session.get('ads_cappings', {}))
+        self.assertEqual(len(req_ad_slot2.session['ads_cappings']['CookiesTest']['times']), 1)
+
+    def test_exclude_labels_query_param_and_response_labels(self):
+        req1 = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_01',
+                'sizes': ['336x280:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-excl-1',
+            }
+        )
+        res1 = get_creative_dict(req1)
+        self.assertFalse(res1['empty'])
+        self.assertEqual(res1.get('labels'), ['cookies'])
+
+        # Fresh session (e.g., cookies blocked) passing exclude_labels=['cookies'] must exclude Cookies
+        req2 = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_inh',
+                'sizes': ['336x280:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-excl-2',
+                'exclude_labels': ['cookies'],
+            }
+        )
+        res2 = get_creative_dict(req2)
+        self.assertTrue(res2['empty'])
+
+    def test_bounded_fit_for_image_creatives(self):
+        self.cookies_li.disable = True
+        self.cookies_li.save()
+
+        # 1. 283x600 image creative fills a 300x600-only slot (94.3% x 100% >= 80%)
+        img_li = LineItem.objects.create(
+            name='BoundedFitImage',
+            priority=100,
+            placements_inverted=True,
+        )
+        Creative.objects.create(
+            name='cookie-300x600',
+            line_item=img_li,
+            image_click_through_url='https://example.com',
+            _width=283,
+            _height=600,
+            fluid=False,
+        )
+        req_283 = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_01',
+                'sizes': ['300x600:false'],
+                'max_width': '300',
+                'page_view_id': 'pv-fit-283',
+            }
+        )
+        res_283 = get_creative_dict(req_283)
+        self.assertFalse(res_283['empty'])
+        self.assertIn('width: 283px;', res_283['head_html'])
+        self.assertIn('height: 600px;', res_283['head_html'])
+
+        img_li.disable = True
+        img_li.save()
+
+        # 2. 320x50 strip image creative is rejected from 336x280, 728x90, 468x60, 320x100
+        strip_li = LineItem.objects.create(
+            name='StripImage',
+            priority=100,
+            placements_inverted=True,
+        )
+        Creative.objects.create(
+            name='strip-320x50',
+            line_item=strip_li,
+            image_click_through_url='https://example.com',
+            _width=320,
+            _height=50,
+            fluid=False,
+        )
+        req_strip_reject = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_content_01',
+                'sizes': ['336x280:false', '728x90:false', '468x60:false', '320x100:false'],
+                'max_width': '750',
+                'page_view_id': 'pv-fit-strip-reject',
+            }
+        )
+        res_strip_reject = get_creative_dict(req_strip_reject)
+        self.assertTrue(res_strip_reject['empty'])
+
+        req_strip_match = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_mobile_01',
+                'sizes': ['320x50:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-fit-strip-match',
+            }
+        )
+        res_strip_match = get_creative_dict(req_strip_match)
+        self.assertFalse(res_strip_match['empty'])
+
+        strip_li.disable = True
+        strip_li.save()
+
+        # 3. 300x250 image creative is rejected from a 300x600-only slot (height 41.7% < 80%)
+        rect_li = LineItem.objects.create(
+            name='RectImage',
+            priority=100,
+            placements_inverted=True,
+        )
+        Creative.objects.create(
+            name='rect-300x250',
+            line_item=rect_li,
+            image_click_through_url='https://example.com',
+            _width=300,
+            _height=250,
+            fluid=False,
+        )
+        req_rect = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_01',
+                'sizes': ['300x600:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-fit-rect',
+            }
+        )
+        res_rect = get_creative_dict(req_rect)
+        self.assertTrue(res_rect['empty'])
+
+        rect_li.disable = True
+        rect_li.save()
+
+        # 4. Non-image HTML creative (283x600, fluid=False) does NOT use bounded fit
+        html_li = LineItem.objects.create(
+            name='HtmlNonFluid',
+            priority=100,
+            placements_inverted=True,
+        )
+        Creative.objects.create(
+            name='html-283x600',
+            line_item=html_li,
+            html='<div>non-image</div>',
+            _width=283,
+            _height=600,
+            fluid=False,
+        )
+        req_html = self._make_custom_session_request(
+            {
+                'ad_unit_name': 'lf_fr_lsa2_rsb_01',
+                'sizes': ['300x600:false'],
+                'max_width': '360',
+                'page_view_id': 'pv-fit-html',
+            }
+        )
+        res_html = get_creative_dict(req_html)
+        self.assertTrue(res_html['empty'])
+
+
+
 

@@ -114,14 +114,13 @@ class LineItem(models.Model):
         return self.name
 
     def check_cappings(self, times) -> bool:
-        if not (self.capping_day and self.capping_week and self.capping_month):
+        if self.capping_day is None and self.capping_week is None and self.capping_month is None:
             return True
-
 
         in_day, in_week, in_month = calculate_times(parse_capping_times(times))
         if self.capping_day is not None and in_day >= self.capping_day:
             return False
-        elif self.capping_week is not None and in_month >= self.capping_week:
+        elif self.capping_week is not None and in_week >= self.capping_week:
             return False
         elif self.capping_month is not None and in_month >= self.capping_month:
             return False

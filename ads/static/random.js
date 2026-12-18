@@ -21,7 +21,7 @@ function includeAd(id) {
 }
 
 let queuedLoads = [];
-let timerId;
+let adQueueRunning = false;
 let adfinity19614MaxWidth = null;
 let adfinityDataTrapInstalled = false;
 
@@ -215,27 +215,36 @@ function patchAdfinityBlock19614Sizes(maxWidth) {
     }
 }
 
-function pushAdToQueue(div) {
-    queuedLoads.push(div);
-    if (timerId){
+function drainAdQueue() {
+    if (adQueueRunning || !queuedLoads.length) {
         return
     }
-    timerId = setInterval(() => {
-        if (!queuedLoads.length) {
-            clearInterval(timerId);
-            timerId = null;
-            return
+    adQueueRunning = true;
+    let nextDiv = queuedLoads.shift();
+    loadAd(nextDiv, () => {
+        adQueueRunning = false;
+        if (queuedLoads.length) {
+            setTimeout(drainAdQueue, 100);
         }
-        let nextDiv = queuedLoads.shift();
-        loadAd(nextDiv)
-    }, 1000)
+    });
 }
 
-function loadAd(div) {
+function pushAdToQueue(div) {
+    queuedLoads.push(div);
+    if (!adQueueRunning) {
+        setTimeout(drainAdQueue, 50);
+    }
+}
+
+function loadAd(div, onComplete) {
+    const finish = typeof onComplete === 'function' ? onComplete : () => {};
     let $div = $(div);
     let id = $div.attr('id')
     if (typeof window.pageViewID === 'undefined') {
-        window.pageViewID = id;
+        window.pageViewID = id || String(Date.now());
+    }
+    if (!Array.isArray(window.pageUsedLabels)) {
+        window.pageUsedLabels = [];
     }
     let containerWidth = $div.parent().width();
     $div.data('container-width', containerWidth)
@@ -245,6 +254,7 @@ function loadAd(div) {
     if (hasSizeMapping) {
         allowableSizes = getSizes(sizes, containerWidth, window.innerWidth)
         if (!allowableSizes.length) {
+            finish();
             return
         }
     }else{
@@ -262,12 +272,20 @@ function loadAd(div) {
             placement: $div.data('unit-placement'),
             ad_unit_utm_source: $div.data('unit-utm-source'),
             page_view_id: window.pageViewID,
+            exclude_labels: window.pageUsedLabels,
             max_width: $div.data('container-width')
         },
         traditional: true,
         dataType: 'json',
         statusCode: {
             200: (data) => {
+                if (Array.isArray(data['labels'])) {
+                    data['labels'].forEach(lbl => {
+                        if (lbl && window.pageUsedLabels.indexOf(lbl) === -1) {
+                            window.pageUsedLabels.push(lbl);
+                        }
+                    });
+                }
                 if (data['head_html']) {
                     $('head').append(data['head_html'])
                 }
@@ -288,6 +306,9 @@ function loadAd(div) {
             404: () => {
 
             }
+        },
+        complete: () => {
+            finish();
         }
     })
 }
