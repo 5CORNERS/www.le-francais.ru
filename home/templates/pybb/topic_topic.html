@@ -1,6 +1,7 @@
 {% load pybb_tags i18n staticfiles site_tags forum_tags %}
 
 {% block extra_head %}
+    {% if not is_gpt_disabled %}
     <script async='async' src='https://www.googletagservices.com/tag/js/gpt.js'></script>
     <script>
       var googletag = googletag || {};
@@ -26,6 +27,7 @@
         googletag.enableServices();
       });
     </script>
+    {% endif %}
 {% endblock %}
 
 <div class="topic">

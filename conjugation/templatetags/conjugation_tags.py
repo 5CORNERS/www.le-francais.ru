@@ -61,9 +61,11 @@ def conjugation_advertisement_body(context, code, gpt_disabled=None):
     except:
         return dict(body=None)
 
-@register.inclusion_tag('tags/conjugation_advert_head.html')
-def conjugation_advertisement_head(code):
+@register.inclusion_tag('tags/conjugation_advert_head.html', takes_context=True)
+def conjugation_advertisement_head(context, code):
+    if context.get('is_gpt_disabled'):
+        return dict(head=[])
     try:
         return dict(head=PageLayoutAdvertisementSnippet.objects.filter(code=code).exclude(live=False)[0].head)
     except:
-        return dict(head=None)
+        return dict(head=[])

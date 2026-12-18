@@ -196,8 +196,10 @@ def message(n, form1, form2, form5):
         return '{0} {1}'.format(str(n), form5)
 
 
-@register.inclusion_tag('ads/topic_advert.html')
-def forum_advert(counter, length):
+@register.inclusion_tag('ads/topic_advert.html', takes_context=True)
+def forum_advert(context, counter, length):
+    if context.get('is_gpt_disabled'):
+        return {'counter': counter, 'length': length}
     if counter == 0:
         return {'advert_type': 'top', 'counter': counter, 'length': length}
     if counter == length - 1 and length >= 5:
@@ -236,6 +238,8 @@ def page_advert_body(context, placement, page_type, gpt_disabled=None):
 
 @register.inclusion_tag('tags/advert_head.html', takes_context=True)
 def advert_head(context, page):
+    if context.get('is_gpt_disabled'):
+        return {'block_list': []}
     block_list = []
 
     if isinstance(page, LessonPage):

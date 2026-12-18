@@ -77,21 +77,42 @@ def json_for_script(value):
 
 
 
+def _get_blocked_country_codes():
+    raw = os.environ.get('BLOCKED_COUNTRY_CODES')
+    if not raw:
+        return set()
+    return {code.strip().upper() for code in raw.split(',') if code.strip()}
+
+
+def _is_env_gpt_disabled():
+    return os.environ.get('GPT_DISABLED', 'False').strip().lower() in ('true', '1', 'yes')
+
+
+def is_country_ad_blocked(request):
+    if request is None:
+        return True
+    session = getattr(request, 'session', None)
+    if session is None:
+        return True
+    geoip_dict = session.get('geoip', None)
+    if isinstance(geoip_dict, dict):
+        country_code = geoip_dict.get('country_code')
+        if country_code is None or not str(country_code).strip():
+            return True
+        if str(country_code).strip().upper() in _get_blocked_country_codes():
+            return True
+    return False
+
+
 def is_gpt_disabled(request):
     if request is None:
         return True
-    session = request.session
-    geoip_dict = session.get('geoip', None)
     test_gpt_disabled = request.GET.get('test_gpt_disabled', None)
     if test_gpt_disabled is not None:
-        if test_gpt_disabled == '1':
-            return True
-        else:
-            return False
-    if ((geoip_dict and (geoip_dict.get('country_code') in os.environ.get('BLOCKED_COUNTRY_CODES').split(',')
-                         or geoip_dict.get('country_code') is None))):
+        return test_gpt_disabled == '1'
+    if _is_env_gpt_disabled():
         return True
-    return False
+    return is_country_ad_blocked(request)
 
 
 def files_le_francais_url(path='', request=None):

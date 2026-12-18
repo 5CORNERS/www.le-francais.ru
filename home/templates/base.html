@@ -28,13 +28,15 @@
     <!-- End Google Tag Manager -->
 
 {% if request.user.is_superuser or not request.user.is_authenticated or not request.user.has_donated %}
-    {% if not is_gpt_disabled %}
-        <!-- Google Publisher Tag -->
-        <script id="googleTagServicesScript" async="async" src="https://www.googletagservices.com/tag/js/gpt.js"></script>
+    {% if not is_country_ad_blocked or not is_gpt_disabled %}
         <!-- Google AdSense Script -->
         {% block adsense %}
             <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8102560651335796" crossorigin="anonymous"></script>
         {% endblock %}
+    {% endif %}
+    {% if not is_gpt_disabled %}
+        <!-- Google Publisher Tag -->
+        <script id="googleTagServicesScript" async="async" src="https://www.googletagservices.com/tag/js/gpt.js"></script>
     {% else %}
         <!-- AdFinity Script -->
         {% block adfinity %}

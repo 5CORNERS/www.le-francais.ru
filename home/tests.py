@@ -786,3 +786,166 @@ class AdvertHeadTestCase(TestCase):
         )
         self.assertIn("class='__sidebar'></div>", rendered)
         self.assertNotIn("class='__sidebar'</div>", rendered)
+
+
+class GptDisabledAndAdsenseHeadTestCase(TestCase):
+    def _make_request(self, country_code='FR', path='/', is_online=True):
+        from django.contrib.auth.models import AnonymousUser
+        from django.test import RequestFactory
+
+        rf = RequestFactory()
+        request = rf.get(path, HTTP_HOST='www.le-francais.online' if is_online else 'www.le-francais.ru', secure=True)
+        request.user = AnonymousUser()
+        request.is_online_domain = is_online
+        request.session = {'geoip': {'country_code': country_code}}
+        return request
+
+    def test_geoip_blocked_and_gpt_disabled_without_global_flag(self):
+        import os
+        from unittest.mock import patch
+        from home.utils import is_country_ad_blocked, is_gpt_disabled
+
+        with patch.dict(os.environ, {'BLOCKED_COUNTRY_CODES': 'RU,BY', 'GPT_DISABLED': '0'}, clear=False):
+            req_ru = self._make_request(country_code='RU')
+            self.assertTrue(is_country_ad_blocked(req_ru))
+            self.assertTrue(is_gpt_disabled(req_ru))
+
+            req_by = self._make_request(country_code='BY')
+            self.assertTrue(is_country_ad_blocked(req_by))
+            self.assertTrue(is_gpt_disabled(req_by))
+
+            req_unknown = self._make_request(country_code=None)
+            self.assertTrue(is_country_ad_blocked(req_unknown))
+            self.assertTrue(is_gpt_disabled(req_unknown))
+
+            req_fr = self._make_request(country_code='FR')
+            self.assertFalse(is_country_ad_blocked(req_fr))
+            self.assertFalse(is_gpt_disabled(req_fr))
+
+            req_us = self._make_request(country_code='US')
+            self.assertFalse(is_country_ad_blocked(req_us))
+            self.assertFalse(is_gpt_disabled(req_us))
+
+        env_without_blocked = dict(os.environ)
+        env_without_blocked.pop('BLOCKED_COUNTRY_CODES', None)
+        env_without_blocked['GPT_DISABLED'] = '0'
+        with patch.dict(os.environ, env_without_blocked, clear=True):
+            self.assertFalse(is_country_ad_blocked(self._make_request(country_code='FR')))
+            self.assertTrue(is_country_ad_blocked(self._make_request(country_code=None)))
+
+    def test_global_gpt_disabled_flag_and_query_overrides(self):
+        import os
+        from unittest.mock import patch
+        from home.utils import is_country_ad_blocked, is_gpt_disabled
+
+        for truthy in ('1', 'true', 'yes'):
+            with patch.dict(os.environ, {'BLOCKED_COUNTRY_CODES': 'RU,BY', 'GPT_DISABLED': truthy}, clear=False):
+                req_fr = self._make_request(country_code='FR')
+                self.assertFalse(is_country_ad_blocked(req_fr))
+                self.assertTrue(is_gpt_disabled(req_fr))
+
+                req_ru = self._make_request(country_code='RU')
+                self.assertTrue(is_country_ad_blocked(req_ru))
+                self.assertTrue(is_gpt_disabled(req_ru))
+
+                req_override_off = self._make_request(country_code='FR', path='/?test_gpt_disabled=0')
+                self.assertFalse(is_gpt_disabled(req_override_off))
+
+        with patch.dict(os.environ, {'BLOCKED_COUNTRY_CODES': 'RU,BY', 'GPT_DISABLED': '0'}, clear=False):
+            req_override_on = self._make_request(country_code='FR', path='/?test_gpt_disabled=1')
+            self.assertTrue(is_gpt_disabled(req_override_on))
+
+    def test_head_scripts_in_base_and_forum_templates(self):
+        import os
+        from unittest.mock import patch
+        from django.template import engines
+        from django.test import override_settings
+        from le_francais.context_processors import gpt_disabled
+
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            django_engine = engines['django']
+            for parent_template in ('base.html', 'forum.html'):
+                tpl = django_engine.from_string(
+                    "{% extends '" + parent_template + "' %}"
+                    "{% block menu %}{% endblock %}"
+                    "{% block content %}{% endblock %}"
+                    "{% block footer %}{% endblock %}"
+                    "{% block structured_data %}{% endblock %}"
+                )
+
+                # FR + GPT_DISABLED=1: AdSense head tag + AdFinity, no gpt.js
+                with patch.dict(os.environ, {'BLOCKED_COUNTRY_CODES': 'RU,BY', 'GPT_DISABLED': '1'}, clear=False):
+                    req_fr = self._make_request(country_code='FR', is_online=True)
+                    ctx_fr = {'request': req_fr, 'user': req_fr.user}
+                    ctx_fr.update(gpt_disabled(req_fr))
+                    html_fr = tpl.render(ctx_fr, request=req_fr)
+                    self.assertIn('adsbygoogle.js?client=ca-pub-8102560651335796', html_fr)
+                    self.assertIn('cdn.adfinity.pro/code/2789/adfinity.js', html_fr)
+                    self.assertNotIn('googletagservices.com/tag/js/gpt.js', html_fr)
+
+                    # RU + GPT_DISABLED=1: AdFinity only, no AdSense, no gpt.js
+                    req_ru = self._make_request(country_code='RU', is_online=True)
+                    ctx_ru = {'request': req_ru, 'user': req_ru.user}
+                    ctx_ru.update(gpt_disabled(req_ru))
+                    html_ru = tpl.render(ctx_ru, request=req_ru)
+                    self.assertIn('cdn.adfinity.pro/code/2789/adfinity.js', html_ru)
+                    self.assertNotIn('adsbygoogle.js', html_ru)
+                    self.assertNotIn('googletagservices.com/tag/js/gpt.js', html_ru)
+
+                # FR + GPT_DISABLED=0: AdSense + gpt.js, no AdFinity
+                with patch.dict(os.environ, {'BLOCKED_COUNTRY_CODES': 'RU,BY', 'GPT_DISABLED': '0'}, clear=False):
+                    req_fr_gpt = self._make_request(country_code='FR', is_online=True)
+                    ctx_fr_gpt = {'request': req_fr_gpt, 'user': req_fr_gpt.user}
+                    ctx_fr_gpt.update(gpt_disabled(req_fr_gpt))
+                    html_fr_gpt = tpl.render(ctx_fr_gpt, request=req_fr_gpt)
+                    self.assertIn('adsbygoogle.js?client=ca-pub-8102560651335796', html_fr_gpt)
+                    self.assertIn('googletagservices.com/tag/js/gpt.js', html_fr_gpt)
+                    self.assertNotIn('adfinity.js', html_fr_gpt)
+
+    def test_inline_gpt_tags_suppressed_when_gpt_disabled(self):
+        from types import SimpleNamespace
+        from home.templatetags.site_tags import advert_head, forum_advert
+        from conjugation.templatetags.conjugation_tags import conjugation_advertisement_head
+        from home.models import PageLayoutAdvertisementSnippet
+
+        podcast_page = SimpleNamespace(
+            page_type='podcast_page',
+            body=[
+                SimpleNamespace(
+                    block_type='advertisement',
+                    value={
+                        'advertisement': SimpleNamespace(header='<script>defineSlot("pod_01")</script>'),
+                        'disable': False,
+                    },
+                ),
+            ],
+        )
+        self.assertEqual(advert_head({'is_gpt_disabled': True}, podcast_page)['block_list'], [])
+        self.assertEqual(
+            advert_head({'is_gpt_disabled': False}, podcast_page)['block_list'],
+            ['<script>defineSlot("pod_01")</script>'],
+        )
+
+        PageLayoutAdvertisementSnippet.objects.get_or_create(
+            code='lf_fr_conjindex_rsb_01',
+            defaults={
+                'name': 'Conjugation Index Sightbar Test',
+                'page_type': 'none',
+                'placement': 'none',
+                'head': [('html', '<script>googletag.defineSlot("conj")</script>')],
+            },
+        )
+        self.assertEqual(
+            conjugation_advertisement_head({'is_gpt_disabled': True}, 'lf_fr_conjindex_rsb_01'),
+            {'head': []},
+        )
+
+        self.assertEqual(
+            forum_advert({'is_gpt_disabled': True}, 0, 10),
+            {'counter': 0, 'length': 10},
+        )
+        self.assertEqual(
+            forum_advert({'is_gpt_disabled': False}, 0, 10)['advert_type'],
+            'top',
+        )
+

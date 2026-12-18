@@ -1,6 +1,6 @@
 from django.conf import settings
 
-from home.utils import is_gpt_disabled
+from home.utils import is_country_ad_blocked, is_gpt_disabled
 
 
 def geoip(request):
@@ -21,7 +21,8 @@ def geoip(request):
 
 def gpt_disabled(request):
     return {
-        'is_gpt_disabled': is_gpt_disabled(request)
+        'is_gpt_disabled': is_gpt_disabled(request),
+        'is_country_ad_blocked': is_country_ad_blocked(request),
     }
 
 def courses_base_url(request):
