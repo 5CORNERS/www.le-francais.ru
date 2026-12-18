@@ -6,9 +6,7 @@
 
 
 <div class="card post post-card post-row mb-4 {% if post.on_moderation %}on-moderation{% endif %}"
-     id="post-{{ post.id }}"
-     itemscope
-     itemtype="http://schema.org/DiscussionForumPosting">
+     id="post-{{ post.id }}">
 
 	<div class="card-header post-header">
 		<div class="post-header-main d-flex justify-content-between align-items-center">
@@ -18,9 +16,9 @@
 				</a>
 				<div class="post-meta-text d-flex align-items-center flex-wrap">
 					<div class="post-author-heading d-inline-flex align-items-center mr-2 text-nowrap">
-						<span itemprop="author" itemscope itemtype="http://schema.org/Person" class="d-inline-flex align-items-center">
-							<a itemprop="url" href="{% url 'pybb:user' post.user.username %}" class="post-username-link">
-								<strong itemprop="name" class="post-username text-dark">{{ post.user.username }}</strong>
+						<span class="d-inline-flex align-items-center">
+							<a href="{% url 'pybb:user' post.user.username %}" class="post-username-link">
+								<strong class="post-username text-dark">{{ post.user.username }}</strong>
 							</a>
 						</span>
 						<button class="btn btn-sm btn-link text-muted p-0 ml-1 author-info-toggle"
@@ -38,8 +36,6 @@
 					</div>
 					<div class="post-date text-muted small d-inline-flex align-items-center text-nowrap">
 						<span class="post-date-bullet mr-1">&bull;</span>
-						<meta itemprop="datePublished" content="{{ post.created|date:"c" }}" />
-						{% if post.updated %}<meta itemprop="dateModified" content="{{ post.updated|date:"c" }}" />{% endif %}
 						<span>{% if request_user_profile.date_show_type == 1 %}{{ post.created }}{% else %}{{ post.created|timesince }}&nbsp;{% trans "ago" %}{% endif %}</span>
 						{% if post.updated %}
 							{% if request_user_profile.date_show_type == 1 %}
@@ -149,7 +145,7 @@
 
 	<div class="card-body post-body">
 		<div class="post-content">
-			<article itemprop="articleBody">
+			<article class="post-article">
 				{{ post.body_html|safe }}
 			</article>
 			{% if not user.is_authenticated or request_user_profile.show_signatures %}
@@ -174,9 +170,7 @@
 	</div>
 
 	<div class="card-footer post-footer d-flex justify-content-between align-items-center flex-wrap">
-		<div class="post-footer-left d-flex align-items-center flex-wrap" itemprop="interactionStatistic" itemscope itemtype="http://schema.org/InteractionCounter">
-			<meta itemprop="interactionType" content="http://schema.org/LikeAction" />
-			<meta itemprop="userInteractionCount" content="{{ reactions_data.total_count }}" />
+		<div class="post-footer-left d-flex align-items-center flex-wrap">
 
 			<!-- Reaction Button & Popover Picker -->
 			<div class="reactions-wrapper" data-post-id="{{ post.id }}">

@@ -1,11 +1,14 @@
 {% extends 'pybb/base.html' %}
 
-{% load pybb_tags i18n staticfiles %}
+{% load pybb_tags i18n staticfiles forum_tags %}
 
 {% block title %}{{ topic }}{% endblock %}
 {% block description %}{{ topic.description }}{% endblock %}
 
 {% block canonical %}<link rel="canonical" href="https://{{ request.get_host }}{{ topic.get_absolute_url }}{% if page_obj.number %}?page={{ page_obj.number }}{% endif %}"/>{% endblock %}
+
+{% block structured_data %}{{ block.super }}
+{% forum_topic_jsonld topic post_list page_obj %}{% endblock %}
 
 {% block extra_style %}
     {{ form.media.css }}

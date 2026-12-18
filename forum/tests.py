@@ -704,3 +704,301 @@ class ForumEditorSwitchTests(TestCase):
     def test_legacy_editor_by_query(self):
         html = self.client.get(self.topic_url + '?editor=legacy').content.decode('utf-8')
         self.assertIn('js/forum-editor-legacy.js"', html)
+
+
+@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class ForumStructuredDataTests(TestCase):
+    def setUp(self):
+        import datetime
+        from django.utils import timezone
+        from wagtail.core.models import Site, Page
+
+        root = Page.objects.first()
+        if not root:
+            root = Page.add_root(title='Root', slug='root')
+        Site.objects.filter(is_default_site=True).delete()
+        Site.objects.create(
+            hostname='www.le-francais.online',
+            port=80,
+            root_page=root,
+            is_default_site=True,
+        )
+
+        self.author = User.objects.create_user(
+            username='Tatianà',
+            email='tatiana@example.com',
+            password='pw',
+        )
+        pybb_util.get_pybb_profile(self.author)
+        self.replier = User.objects.create_user(
+            username='JeanDupont',
+            email='jean@example.com',
+            password='pw',
+        )
+        pybb_util.get_pybb_profile(self.replier)
+
+        self.category = Category.objects.create(name='Grammaire')
+        self.forum = Forum.objects.create(
+            category=self.category,
+            name='Questions de grammaire',
+            slug='questions-de-grammaire',
+        )
+        long_title = (
+            'Le subjonctif dans une relative — question détaillée sur '
+            'l’emploi après un superlatif'
+        )
+        self.topic = Topic.objects.create(
+            forum=self.forum,
+            name=long_title,
+            user=self.author,
+            views=95,
+        )
+        t0 = timezone.now() - datetime.timedelta(hours=3)
+        self.head_post = Post.objects.create(
+            topic=self.topic,
+            user=self.author,
+            body='Bonjour ! Quand faut-il employer le subjonctif dans une relative ?',
+            created=t0,
+        )
+        self.reply1 = Post.objects.create(
+            topic=self.topic,
+            user=self.replier,
+            body='On emploie le subjonctif après un superlatif ou seul/unique.',
+            created=t0 + datetime.timedelta(hours=1),
+        )
+        self.reply2 = Post.objects.create(
+            topic=self.topic,
+            user=self.author,
+            body='Merci beaucoup pour cette explication !',
+            created=t0 + datetime.timedelta(hours=2),
+        )
+        self.topic.refresh_from_db()
+        self.topic.views = 95
+        self.topic.save()
+        self.client = Client()
+
+    def _extract_jsonld_blocks(self, html):
+        import json
+        import re
+
+        blocks = re.findall(
+            r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+            html,
+            re.DOTALL | re.IGNORECASE,
+        )
+        return [json.loads(block) for block in blocks]
+
+    def _get_dfp_jsonld(self, html):
+        blocks = self._extract_jsonld_blocks(html)
+        dfp_blocks = [b for b in blocks if b.get('@type') == 'DiscussionForumPosting']
+        self.assertEqual(len(dfp_blocks), 1, msg='Expected exactly 1 DiscussionForumPosting JSON-LD block')
+        return dfp_blocks[0]
+
+    def test_forum_and_latest_topics_have_no_discussion_forum_posting_schema(self):
+        for url in (
+            reverse('pybb:forum', kwargs={'pk': self.forum.pk}),
+            reverse('pybb:topic_latest'),
+        ):
+            resp = self.client.get(url, HTTP_HOST='www.le-francais.online')
+            self.assertEqual(resp.status_code, 200, msg=url)
+            html = resp.content.decode('utf-8')
+            self.assertNotIn('DiscussionForumPosting', html, msg=url)
+
+    def test_user_posts_and_user_topics_have_no_discussion_forum_posting_schema(self):
+        for url in (
+            reverse('user_posts', args=[self.author.username]),
+            reverse('user_topics', args=[self.author.username]),
+        ):
+            resp = self.client.get(url, HTTP_HOST='www.le-francais.online')
+            self.assertEqual(resp.status_code, 200, msg=url)
+            html = resp.content.decode('utf-8')
+            self.assertNotIn('DiscussionForumPosting', html, msg=url)
+
+    def test_topic_page_emits_single_valid_jsonld_with_comments_and_no_microdata(self):
+        PostReaction.objects.create(post=self.head_post, user=self.replier, reaction_type='heart', active=True)
+        PostReaction.objects.create(post=self.reply1, user=self.author, reaction_type='like', active=True)
+
+        resp = self.client.get(
+            reverse('pybb:topic', kwargs={'pk': self.topic.pk}),
+            HTTP_HOST='www.le-francais.online',
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertNotIn('itemtype="http://schema.org/DiscussionForumPosting"', html)
+        self.assertNotIn('itemtype="https://schema.org/DiscussionForumPosting"', html)
+        self.assertNotIn('itemprop="articleBody"', html)
+
+        dfp = self._get_dfp_jsonld(html)
+        expected_url = 'https://www.le-francais.online/forum/topic/{}/'.format(self.topic.pk)
+
+        self.assertEqual(dfp['@context'], 'https://schema.org')
+        self.assertEqual(dfp['@id'], expected_url)
+        self.assertEqual(dfp['url'], expected_url)
+        self.assertEqual(dfp['headline'], self.topic.name)
+        self.assertTrue(dfp['datePublished'])
+        self.assertTrue('+' in dfp['datePublished'] or dfp['datePublished'].endswith('Z'))
+        self.assertTrue(dfp['dateModified'])
+        self.assertEqual(
+            dfp['author'],
+            {
+                '@type': 'Person',
+                'name': 'Tatianà',
+                'url': 'https://www.le-francais.online/forum/users/Tatian%C3%A0/',
+            },
+        )
+        self.assertIn('subjonctif dans une relative', dfp['text'])
+
+        stats = {
+            item['interactionType']: item['userInteractionCount']
+            for item in dfp['interactionStatistic']
+        }
+        self.assertEqual(stats['https://schema.org/CommentAction'], 2)
+        self.assertEqual(stats['https://schema.org/ViewAction'], 95)
+        self.assertEqual(stats['https://schema.org/LikeAction'], 1)
+
+        self.assertEqual(len(dfp['comment']), 2)
+        c0, c1 = dfp['comment'][0], dfp['comment'][1]
+        self.assertEqual(c0['@type'], 'Comment')
+        self.assertEqual(c0['url'], '{}#post-{}'.format(expected_url, self.reply1.pk))
+        self.assertEqual(c0['author']['@type'], 'Person')
+        self.assertEqual(c0['author']['name'], 'JeanDupont')
+        self.assertEqual(c0['author']['url'], 'https://www.le-francais.online/forum/users/JeanDupont/')
+        self.assertTrue(c0['datePublished'])
+        self.assertIn('superlatif', c0['text'])
+        self.assertEqual(c0['interactionStatistic']['interactionType'], 'https://schema.org/LikeAction')
+        self.assertEqual(c0['interactionStatistic']['userInteractionCount'], 1)
+
+        self.assertEqual(c1['url'], '{}#post-{}'.format(expected_url, self.reply2.pk))
+        self.assertEqual(c1['interactionStatistic']['userInteractionCount'], 0)
+
+    def test_zero_reply_topic_omits_comment_key(self):
+        solo_topic = Topic.objects.create(
+            forum=self.forum,
+            name='Solo question sans réponse',
+            user=self.author,
+        )
+        Post.objects.create(topic=solo_topic, user=self.author, body='Une seule question.')
+
+        resp = self.client.get(
+            reverse('pybb:topic', kwargs={'pk': solo_topic.pk}),
+            HTTP_HOST='www.le-francais.online',
+        )
+        self.assertEqual(resp.status_code, 200)
+        dfp = self._get_dfp_jsonld(resp.content.decode('utf-8'))
+
+        self.assertNotIn('comment', dfp)
+        stats = {
+            item['interactionType']: item['userInteractionCount']
+            for item in dfp['interactionStatistic']
+        }
+        self.assertEqual(stats['https://schema.org/CommentAction'], 0)
+
+    def test_image_only_and_emoji_only_posts_have_valid_content_fields(self):
+        import datetime
+        from django.utils import timezone
+
+        media_topic = Topic.objects.create(
+            forum=self.forum,
+            name='Topic avec image et emoji',
+            user=self.author,
+        )
+        t0 = timezone.now() - datetime.timedelta(hours=1)
+        Post.objects.create(
+            topic=media_topic,
+            user=self.author,
+            body='![](/media/forum/images/2026/12/chart.jpg)',
+            created=t0,
+        )
+        Post.objects.create(
+            topic=media_topic,
+            user=self.replier,
+            body=':thumbsup:',
+            created=t0 + datetime.timedelta(minutes=10),
+        )
+        Post.objects.create(
+            topic=media_topic,
+            user=self.author,
+            body='Voici : ![](/media/forum/images/2026/12/ex.png)',
+            created=t0 + datetime.timedelta(minutes=20),
+        )
+
+        resp = self.client.get(
+            reverse('pybb:topic', kwargs={'pk': media_topic.pk}),
+            HTTP_HOST='www.le-francais.online',
+        )
+        self.assertEqual(resp.status_code, 200)
+        dfp = self._get_dfp_jsonld(resp.content.decode('utf-8'))
+
+        self.assertEqual(dfp['image'], 'https://www.le-francais.online/media/forum/images/2026/12/chart.jpg')
+        self.assertNotIn('text', dfp)
+
+        self.assertEqual(len(dfp['comment']), 2)
+        emoji_comment = dfp['comment'][0]
+        self.assertTrue(emoji_comment.get('text'))
+        self.assertNotIn('image', emoji_comment)
+
+        mixed_comment = dfp['comment'][1]
+        self.assertIn('Voici', mixed_comment['text'])
+        self.assertEqual(mixed_comment['image'], 'https://www.le-francais.online/media/forum/images/2026/12/ex.png')
+
+    def test_paginated_topic_page_2_keeps_canonical_first_page_url_and_op_metadata(self):
+        from unittest.mock import patch
+        from home.views import AorTopicView
+
+        with patch.object(AorTopicView, 'paginate_by', 2):
+            resp = self.client.get(
+                reverse('pybb:topic', kwargs={'pk': self.topic.pk}) + '?page=2',
+                HTTP_HOST='www.le-francais.online',
+            )
+        self.assertEqual(resp.status_code, 200)
+        dfp = self._get_dfp_jsonld(resp.content.decode('utf-8'))
+
+        expected_url = 'https://www.le-francais.online/forum/topic/{}/'.format(self.topic.pk)
+        self.assertEqual(dfp['url'], expected_url)
+        self.assertEqual(dfp['headline'], self.topic.name)
+        self.assertEqual(dfp['author']['name'], 'Tatianà')
+        self.assertTrue(dfp['datePublished'])
+        self.assertIn('subjonctif dans une relative', dfp['text'])
+
+        self.assertEqual(len(dfp['comment']), 1)
+        self.assertEqual(
+            dfp['comment'][0]['url'],
+            '{}?page=2#post-{}'.format(expected_url, self.reply2.pk),
+        )
+
+    def test_jsonld_escapes_closing_script_tags_in_post_content(self):
+        xss_topic = Topic.objects.create(
+            forum=self.forum,
+            name='XSS escape test',
+            user=self.author,
+        )
+        Post.objects.create(
+            topic=xss_topic,
+            user=self.author,
+            body='```html\n</script><script>alert(1)</script>\n```',
+        )
+
+        resp = self.client.get(
+            reverse('pybb:topic', kwargs={'pk': xss_topic.pk}),
+            HTTP_HOST='www.le-francais.online',
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertNotIn('</script><script>alert(1)', html)
+
+        dfp = self._get_dfp_jsonld(html)
+        self.assertIn('</script><script>alert(1)</script>', dfp['text'])
+
+    def test_dual_domain_host_awareness_ru_vs_online(self):
+        resp = self.client.get(
+            reverse('pybb:topic', kwargs={'pk': self.topic.pk}),
+            HTTP_HOST='www.le-francais.ru',
+        )
+        self.assertEqual(resp.status_code, 200)
+        dfp = self._get_dfp_jsonld(resp.content.decode('utf-8'))
+
+        self.assertTrue(dfp['url'].startswith('https://www.le-francais.ru/'))
+        self.assertTrue(dfp['author']['url'].startswith('https://www.le-francais.ru/'))
+        self.assertTrue(dfp['comment'][0]['url'].startswith('https://www.le-francais.ru/'))
+

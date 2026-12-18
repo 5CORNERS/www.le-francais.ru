@@ -76,3 +76,20 @@ def render_reaction_icon(code, css_class=''):
 def get_available_reactions():
 	return get_all_reactions()
 
+
+from forum.schema import build_topic_discussion_jsonld, safe_jsonld_dumps
+
+
+@register.simple_tag(takes_context=True)
+def forum_topic_jsonld(context, topic, post_list=None, page_obj=None):
+	data = build_topic_discussion_jsonld(
+		topic,
+		post_list=post_list,
+		page_obj=page_obj,
+		request=context.get('request'),
+	)
+	if data is None:
+		return ''
+	return mark_safe('<script type="application/ld+json">{}</script>'.format(safe_jsonld_dumps(data)))
+
+

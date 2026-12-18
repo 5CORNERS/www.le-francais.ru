@@ -573,7 +573,7 @@
 
 /* Responsive embedded forum images in published posts */
 .post-content img,
-article[itemprop="articleBody"] img {
+.post-content article img {
     max-width: 100%;
     height: auto;
     border-radius: 4px;
@@ -583,7 +583,7 @@ article[itemprop="articleBody"] img {
 }
 
 .post-content img.emojione,
-article[itemprop="articleBody"] img.emojione {
+.post-content article img.emojione {
     max-width: none;
     box-shadow: none;
     margin: 0 1px;

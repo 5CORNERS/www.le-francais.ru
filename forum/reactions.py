@@ -112,9 +112,12 @@ def prefetch_posts_reactions(post_list):
     """
     if not post_list:
         return
+    posts_to_fetch = [p for p in post_list if not hasattr(p, '_prefetched_reactions')]
+    if not posts_to_fetch:
+        return
     from forum.models import PostReaction
-    posts_by_id = {p.id: p for p in post_list}
-    for p in post_list:
+    posts_by_id = {p.id: p for p in posts_to_fetch}
+    for p in posts_to_fetch:
         p._prefetched_reactions = []
 
     reactions = PostReaction.objects.filter(
