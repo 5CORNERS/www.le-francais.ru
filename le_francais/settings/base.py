@@ -127,6 +127,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'le_francais.middleware.HealthCheckMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'htmlmin.middleware.HtmlMinifyMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -168,9 +169,10 @@ MIDDLEWARE = [
 ]
 
 SESSION_ENGINE = 'user_sessions.backends.db'
-SESSION_SAVE_EVERY_REQUEST = True
+SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_AGE = 2678400
 SESSION_COOKIE_DOMAIN = '.le-francais.ru'
+CSRF_USE_SESSIONS = False
 CSRF_TRUSTED_ORIGINS = ['.le-francais.ru', '.le-francais.online']
 
 

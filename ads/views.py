@@ -233,9 +233,11 @@ def get_creative_dict(request) -> Dict:
                 'name': name, 'placements': placements,
                 'is_authenticated': request.user.is_authenticated}
 
+    from le_francais.session_flags import get_was_on_conjugations, get_was_on_pages
+
     session = request.session
-    was_on_pages:dict = session.get('was_on_pages', {})
-    was_on_conjugations = session.get('was_on_conjugations', False)
+    was_on_pages:dict = get_was_on_pages(request)
+    was_on_conjugations = get_was_on_conjugations(request)
 
     if was_on_pages:
         for page, data in was_on_pages.items():

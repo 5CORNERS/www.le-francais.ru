@@ -278,10 +278,8 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 			pronoun=bool(pronoun),
 			request=request
 		)
-		session = request.session
-		was_on_conjugations = session.get('was_on_conjugations', False)
-		if not was_on_conjugations:
-			session['was_on_conjugations'] = True
+		from le_francais.session_flags import mark_was_on_conjugations
+		mark_was_on_conjugations(request)
 		if request.GET.get('get-table', False):
 			return render(request, 'conjugation/courses_table.html', {
 				'table': table,

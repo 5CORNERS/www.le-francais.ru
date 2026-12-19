@@ -82,10 +82,11 @@ def get_ads(context, ad_unit_name, ad_unit_placement_code, sizes_str,
         line_items = line_items.exclude(
             do_not_display_to_registered_users=True)
 
-    session = context['request'].session
+    from le_francais.session_flags import get_was_on_conjugations, get_was_on_pages
 
-    was_on_pages = session.get('was_on_pages', {})
-    was_on_conjugations = session.get('was_on_conjugations', False)
+    session = context['request'].session
+    was_on_pages = get_was_on_pages(context['request'])
+    was_on_conjugations = get_was_on_conjugations(context['request'])
     if was_on_pages:
         line_items = line_items.exclude(
             do_not_show_to__contains=list(was_on_pages.keys()))

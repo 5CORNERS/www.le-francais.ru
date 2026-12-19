@@ -81,20 +81,8 @@ FORBID_BACKGROUND_LISTENING_AFTER = 18
 
 def save_visited_pages_history(request, page):
     if page.set_was_on_page_cookie:
-        was_on_pages = request.session.get('was_on_pages', {})
-        if not isinstance(was_on_pages, dict):
-            was_on_pages = {}
-        if not page.slug in was_on_pages:
-            was_on_pages[page.slug] = {
-                'first_time': timezone.now().isoformat(),
-                'last_time': None,
-                'count': 1
-            }
-        else:
-            was_on_pages[page.slug][
-                'last_time'] = timezone.now().isoformat()
-            was_on_pages[page.slug]['count'] += 1
-        request.session['was_on_pages'] = was_on_pages
+        from le_francais.session_flags import mark_was_on_page
+        mark_was_on_page(request, page.slug)
 
 
 @register_snippet

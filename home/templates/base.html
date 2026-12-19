@@ -257,12 +257,14 @@
 {% block js %}
 	<script async src="{% static 'lib/audio/audioplayer.min.js' %}"></script>
 	    {% get_full_path as full_path %}
-    {% if not country_code in 'RU,KZ,GE,UA,BY' and not request.session.session_key %}
+    {% if not country_code in 'RU,KZ,GE,UA,BY' and not request.session.session_key and not request.COOKIES.lf_cookie_notice %}
         <script>
             $(document).ready(function () {
+                document.cookie = 'lf_cookie_notice=1; path=/; max-age=2678400; SameSite=Lax';
                 let message = $('#cookiesMessage');
                 message.slideDown(1000);
                 $('#cookiesMessageOk').click(function (e) {
+                    document.cookie = 'lf_cookie_notice=1; path=/; max-age=2678400; SameSite=Lax';
                     message.slideUp(1000);
                 })
             })
