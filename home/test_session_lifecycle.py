@@ -538,15 +538,35 @@ class AdsCleanSessionsCommandTests(TestCase):
         self._create_session('sess_anon_fresh', {'geoip': {}}, datetime.timedelta(hours=40), datetime.timedelta(hours=-12))
         # 6. Authenticated session >48h without cappings -> kept
         self._create_session('sess_auth_keep', {'_auth_user_id': str(self.user.pk)}, datetime.timedelta(days=25), datetime.timedelta(days=-10), user=self.user)
+        # 7. >48h anon with corrupt non-base64 session_data -> deleted cleanly via C fast-path (also forces > batch_size=2 dense-page chunking)
+        Session.objects.create(
+            session_key='sess_anon_corrupt_b64',
+            session_data='!!!not-valid-base64!!!',
+            expire_date=now + datetime.timedelta(days=20),
+            user=None,
+            ip='127.0.0.1',
+            user_agent=CHROME_UA,
+        )
+        Session.objects.filter(session_key='sess_anon_corrupt_b64').update(
+            last_activity=now - datetime.timedelta(hours=65)
+        )
 
-        # Dry run mutates 0 rows
+        # Dry run mutates 0 rows, emits progress, and does not double-count expired rows in Phase 2
         out_dry = StringIO()
         call_command('ads_clean_sessions', '--batch-size', '2', '--dry-run', stdout=out_dry)
-        self.assertEqual(Session.objects.count(), 6)
+        self.assertEqual(Session.objects.count(), 7)
+        dry_output = out_dry.getvalue()
+        self.assertIn('[Phase 1]', dry_output)
+        self.assertIn('[Phase 2]', dry_output)
+        self.assertIn(
+            '[DRY-RUN] expired_deleted=1 anon_scanned=4 anon_deleted=3 anon_pruned=1',
+            dry_output,
+        )
 
-        # Real run with small batch size=2
+        # Real run with small batch size=2 (exercises >batch_size dense-page chunking)
         out = StringIO()
         call_command('ads_clean_sessions', '--batch-size', '2', '--anon-hours', '48', '--sleep-ms', '0', stdout=out)
+        self.assertIn('[DONE] expired_deleted=1 anon_scanned=4 anon_deleted=3 anon_pruned=1', out.getvalue())
 
         remaining = set(Session.objects.values_list('session_key', flat=True))
         self.assertEqual(remaining, {'sess_anon_prune_keep', 'sess_anon_fresh', 'sess_auth_keep'})
