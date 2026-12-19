@@ -1,0 +1,43 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, noarchive">
+  <title>Сессия страницы устарела — Le-Francais.online</title>
+  <link rel="stylesheet" href="{% static 'components/css/bootstrap.css' %}">
+  <style>
+    body { background-color: #f8f9fa; padding-top: 48px; }
+    .csrf-card { max-width: 540px; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card shadow-sm csrf-card">
+      <div class="card-body p-4">
+        <h3 class="card-title mb-3">Сессия страницы устарела</h3>
+        {% if no_cookie %}
+          <p class="card-text">
+            Браузер не передал файл cookie для защиты формы. Пожалуйста, убедитесь, что файлы cookie разрешены для сайта <strong>le-francais.online</strong>, и попробуйте снова.
+          </p>
+        {% elif no_referer %}
+          <p class="card-text">
+            Браузер не передал заголовок Referer, необходимый для безопасной отправки формы по HTTPS. Проверьте настройки приватности браузера и попробуйте снова.
+          </p>
+        {% else %}
+          <p class="card-text">
+            Форма на этой странице устарела — обычно это происходит, если кнопка была нажата дважды или вы уже вошли в аккаунт в другой вкладке.
+          </p>
+        {% endif %}
+        <div class="mt-4">
+          <a class="btn btn-primary btn-lg btn-block" href="{{ retry_url }}">Обновить и продолжить</a>
+        </div>
+        <div class="text-center mt-3">
+          <a href="/">На главную</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -11,6 +11,9 @@ urlpatterns = [
 	url('^force_login/$', views.ForceLogin.as_view(), name='force_login'),
 	url('^login/config/$', views.login_config, name='login_config'),
 	url(r'^login/$', views.SocialAuthAwareLoginView.as_view(), name='social_aware_login'),
+	url(r'^signup/$', views.NeverCacheSignupView.as_view(), name='never_cache_signup'),
+	url(r'^password/reset/$', views.NeverCachePasswordResetView.as_view(), name='never_cache_password_reset'),
+	url(r'^password/reset/key/(?P<uidb36>[0-9A-Za-z]+)-(?P<key>.+)/$', views.NeverCachePasswordResetFromKeyView.as_view(), name='never_cache_password_reset_from_key'),
 	url(r'^social/email/$', views.social_email_prompt, name='social_email_prompt'),
 	url(r'^social/confirm-email/$', views.social_email_confirm, name='social_email_confirm'),
 ]

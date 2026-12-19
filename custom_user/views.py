@@ -263,18 +263,35 @@ class ExerciseTextSaveView(View):
 
 
 from datetime import timedelta as _timedelta
+from allauth.account.models import EmailAddress as _AllauthEmailAddress
 from allauth.account.views import (
     LoginView as _AllauthLoginView,
+    PasswordResetFromKeyView as _AllauthPasswordResetFromKeyView,
+    PasswordResetView as _AllauthPasswordResetView,
     RedirectAuthenticatedUserMixin as _RedirectAuthenticatedUserMixin,
+    SignupView as _AllauthSignupView,
     sensitive_post_parameters_m as _sensitive_post_parameters_m,
 )
+from django.conf import settings as _settings
 from django.contrib import messages as _django_messages
+from django.contrib.auth import get_user as _get_user
+from django.http import HttpResponseForbidden as _HttpResponseForbidden
+from django.middleware.csrf import (
+    REASON_BAD_TOKEN as _CSRF_REASON_BAD_TOKEN,
+    REASON_NO_CSRF_COOKIE as _CSRF_REASON_NO_CSRF_COOKIE,
+    REASON_NO_REFERER as _CSRF_REASON_NO_REFERER,
+)
+from django.template.loader import render_to_string as _render_to_string
 from django.urls import reverse as _reverse
 from django.utils import timezone as _timezone
+from django.utils.cache import add_never_cache_headers as _add_never_cache_headers
 from django.utils.http import urlquote as _urlquote
 from django.views.decorators.cache import never_cache as _never_cache
 from django.views.decorators.http import require_http_methods as _require_http_methods
 from social_django.models import Code as _SocialCode, Partial as _SocialPartial
+
+from custom_user.pipeline import create_allauth_email as _create_allauth_email
+from le_francais.adapter import AccountAdapter as _AccountAdapter
 
 from custom_user.social_email import (
     SOCIAL_EMAIL_TOKEN_TTL_SECONDS,
@@ -292,6 +309,7 @@ class SocialAuthAwareLoginView(_AllauthLoginView):
     (e.g. AuthAlreadyAssociated) to see the Russian social-auth error banner
     instead of being silently redirected away to /.
     """
+    @method_decorator(_never_cache)
     @_sensitive_post_parameters_m
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and request.method == 'GET':
@@ -307,6 +325,135 @@ class SocialAuthAwareLoginView(_AllauthLoginView):
                     request, *args, **kwargs
                 )
         return super(SocialAuthAwareLoginView, self).dispatch(request, *args, **kwargs)
+
+
+class NeverCacheSignupView(_AllauthSignupView):
+    @method_decorator(_never_cache)
+    @_sensitive_post_parameters_m
+    def dispatch(self, request, *args, **kwargs):
+        return super(NeverCacheSignupView, self).dispatch(request, *args, **kwargs)
+
+
+class NeverCachePasswordResetView(_AllauthPasswordResetView):
+    @method_decorator(_never_cache)
+    def dispatch(self, request, *args, **kwargs):
+        return super(NeverCachePasswordResetView, self).dispatch(request, *args, **kwargs)
+
+
+class NeverCachePasswordResetFromKeyView(_AllauthPasswordResetFromKeyView):
+    @method_decorator(_never_cache)
+    @_sensitive_post_parameters_m
+    def dispatch(self, request, *args, **kwargs):
+        return super(NeverCachePasswordResetFromKeyView, self).dispatch(
+            request, *args, **kwargs
+        )
+
+    def form_valid(self, form):
+        user = getattr(self, 'reset_user', None)
+        if user is not None and getattr(user, 'email', None):
+            has_verified = _AllauthEmailAddress.objects.filter(
+                user=user, verified=True
+            ).exists()
+            if not has_verified:
+                has_other_email = _AllauthEmailAddress.objects.filter(
+                    user=user
+                ).exclude(email__iexact=user.email).exists()
+                if not has_other_email:
+                    _create_allauth_email(None, user, {})
+        return super(NeverCachePasswordResetFromKeyView, self).form_valid(form)
+
+
+def _get_safe_next_url(request, default_url='/'):
+    candidate = (request.POST.get('next') or request.GET.get('next') or '').strip()
+    if not candidate:
+        return default_url
+    if any(
+        candidate.startswith(prefix)
+        for prefix in ('/accounts/login', '/accounts/signup', '/accounts/password/reset')
+    ):
+        return default_url
+    if _AccountAdapter(request).is_safe_url(candidate):
+        return candidate
+    return default_url
+
+
+def csrf_failure_view(request, reason=''):
+    user = getattr(request, 'user', None)
+    if user is None and hasattr(request, 'session'):
+        user = _get_user(request)
+    is_authenticated = bool(user is not None and user.is_authenticated)
+    is_ajax = request.is_ajax()
+    path = request.path or ''
+
+    # Branch 1: Already-authenticated user hit a stale CSRF token on an
+    # anonymous auth endpoint (e.g. double-tap during slow redirect or
+    # submitting an already-open login tab after logging in elsewhere).
+    if not is_ajax and request.method == 'POST' and is_authenticated:
+        if (
+            path in ('/accounts/login/', '/accounts/signup/')
+            or path.startswith('/accounts/password/reset/key/')
+        ):
+            default_target = getattr(_settings, 'LOGIN_REDIRECT_URL', '/')
+            resp = HttpResponseRedirect(_get_safe_next_url(request, default_target))
+            _add_never_cache_headers(resp)
+            return resp
+
+    # Branch 2: Unauthenticated user submitted a stale token to /accounts/login/
+    # (cookies & Referer are valid). Refresh once with a clear Russian message.
+    referer = request.META.get('HTTP_REFERER', '') or ''
+    if (
+        not is_ajax
+        and request.method == 'POST'
+        and path == '/accounts/login/'
+        and reason == _CSRF_REASON_BAD_TOKEN
+        and 'csrf_retry=1' not in referer
+        and request.GET.get('csrf_retry') != '1'
+    ):
+        try:
+            _django_messages.error(
+                request,
+                'Форма входа устарела и была обновлена. Пожалуйста, введите пароль ещё раз.',
+            )
+        except Exception:
+            pass
+        safe_next = _get_safe_next_url(request, '')
+        login_url = _reverse('account_login')
+        if safe_next:
+            login_url = '{0}?next={1}&csrf_retry=1'.format(
+                login_url, _urlquote(safe_next)
+            )
+        else:
+            login_url = '{0}?csrf_retry=1'.format(login_url)
+        resp = HttpResponseRedirect(login_url)
+        _add_never_cache_headers(resp)
+        return resp
+
+    # Branch 3: Branded, self-contained HTTP 403 CSRF error page.
+    if path.startswith('/accounts/login'):
+        safe_next = _get_safe_next_url(request, '')
+        retry_url = _reverse('account_login')
+        if safe_next:
+            retry_url = '{0}?next={1}'.format(retry_url, _urlquote(safe_next))
+    elif path.startswith('/accounts/password/reset'):
+        retry_url = _reverse('account_reset_password')
+    elif request.method == 'POST' and path:
+        retry_url = path
+    else:
+        retry_url = '/'
+
+    html = _render_to_string(
+        '403_csrf.html',
+        {
+            'no_cookie': reason == _CSRF_REASON_NO_CSRF_COOKIE,
+            'no_referer': reason == _CSRF_REASON_NO_REFERER,
+            'retry_url': retry_url,
+            'is_authenticated': is_authenticated,
+        },
+        request=request,
+    )
+    resp = _HttpResponseForbidden(html, content_type='text/html; charset=utf-8')
+    _add_never_cache_headers(resp)
+    return resp
 
 
 @_never_cache

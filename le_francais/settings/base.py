@@ -436,8 +436,10 @@ ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
 ACCOUNT_SESSION_REMEMBER = True
+ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
 ACCOUNT_SIGNUP_FORM_CLASS = 'custom_user.forms.CaptchaAllauthSignupForm'
 ACCOUNT_ADAPTER = 'le_francais.adapter.AccountAdapter'
+CSRF_FAILURE_VIEW = 'custom_user.views.csrf_failure_view'
 
 SOCIALACCOUNT_EMAIL_VERIFICATION = False
 LOGIN_ERROR_URL = '/accounts/login/'

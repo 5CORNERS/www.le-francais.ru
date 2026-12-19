@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils.datastructures import MultiValueDictKeyError
 from django.utils.decorators import method_decorator
 from django.views import generic, View
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from oauth2client.client import OAuth2WebServerFlow
@@ -678,6 +679,7 @@ class MovePostView(TopicView):
         return data
 
 
+@never_cache
 def modal_download_login_required(request):
     redirect_url = request.GET.get('redirect_url', '/')
     return render(request, template_name='modals/download-login-required.html',
@@ -690,6 +692,7 @@ def modal_content_login_required(request):
                   context={'next': redirect_url})
 
 
+@never_cache
 def modal_simple_login(request):
 	redirect_url = request.GET.get('redirect_url', '/')
 	return render(request, template_name='modals/simple-login-required.html',
