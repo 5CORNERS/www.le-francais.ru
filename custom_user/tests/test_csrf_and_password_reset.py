@@ -7,10 +7,12 @@ from urllib.parse import parse_qs, urlparse
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from user_sessions.models import Session
 from wagtail.core.models import Page, Site
+
+from custom_user.views import csrf_failure_view
 
 User = get_user_model()
 
@@ -303,8 +305,11 @@ class PasswordResetAndCsrfTests(TestCase):
         )
         self.assertEqual(second_stale.status_code, 403)
         body = second_stale.content.decode('utf-8')
-        self.assertIn('Сессия страницы устарела', body)
-        self.assertIn('Обновить и продолжить', body)
+        self.assertIn('hat-logo.png', body)
+        self.assertIn('Ошибка 403', body)
+        self.assertIn('Обновить страницу', body)
+        self.assertIn('href="/accounts/login/?next=/forum/"', body)
+        self.assertIn('/forum/forum/30/', body)
 
         # AJAX POST must always return HTTP 403, never 302
         ajax_stale = client.post(
@@ -336,6 +341,31 @@ class PasswordResetAndCsrfTests(TestCase):
         )
         self.assertEqual(no_cookie_resp.status_code, 403)
         self.assertIn('cookie', no_cookie_resp.content.decode('utf-8').lower())
+
+    @override_settings(DEBUG=False)
+    def test_non_auth_csrf_failure_uses_safe_referer_refresh_link_and_fallback_without_site(self):
+        client = Client(enforce_csrf_checks=True)
+        client.cookies['csrftoken'] = 'a' * 32 + 'b' * 32
+        referer = 'https://{0}/forum/topic/5973/?page=2'.format(self.host)
+
+        resp = client.post(
+            '/forum/post/move/processing/',
+            {'csrfmiddlewaretoken': 'a' * 32 + 'c' * 32},
+            HTTP_HOST=self.host,
+            HTTP_REFERER=referer,
+            secure=True,
+        )
+        self.assertEqual(resp.status_code, 403)
+        body = resp.content.decode('utf-8')
+        self.assertIn('hat-logo.png', body)
+        self.assertIn('Обновить страницу', body)
+        self.assertIn('href="{0}"'.format(referer), body)
+
+        rf = RequestFactory()
+        bare_req = rf.post('/forum/post/move/processing/', HTTP_HOST=self.host, secure=True)
+        bare_resp = csrf_failure_view(bare_req, reason='CSRF token missing or incorrect.')
+        self.assertEqual(bare_resp.status_code, 403)
+        self.assertIn('Обновить страницу', bare_resp.content.decode('utf-8'))
 
     def test_static_csrf_scripts_sync_tokens_and_guard_double_submit(self):
         for path in ('home/static/js/csrf.js', 'home/static/js/csrf.min.js'):

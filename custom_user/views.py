@@ -285,6 +285,7 @@ from django.template.loader import render_to_string as _render_to_string
 from django.urls import reverse as _reverse
 from django.utils import timezone as _timezone
 from django.utils.cache import add_never_cache_headers as _add_never_cache_headers
+from django.utils.html import escape as _html_escape
 from django.utils.http import urlquote as _urlquote
 from django.views.decorators.cache import never_cache as _never_cache
 from django.views.decorators.http import require_http_methods as _require_http_methods
@@ -428,29 +429,52 @@ def csrf_failure_view(request, reason=''):
         _add_never_cache_headers(resp)
         return resp
 
-    # Branch 3: Branded, self-contained HTTP 403 CSRF error page.
+    # Branch 3: Branded HTTP 403 CSRF error page matching 404.html style.
     if path.startswith('/accounts/login'):
         safe_next = _get_safe_next_url(request, '')
         retry_url = _reverse('account_login')
         if safe_next:
             retry_url = '{0}?next={1}'.format(retry_url, _urlquote(safe_next))
+    elif path.startswith('/accounts/signup'):
+        safe_next = _get_safe_next_url(request, '')
+        retry_url = _reverse('account_signup')
+        if safe_next:
+            retry_url = '{0}?next={1}'.format(retry_url, _urlquote(safe_next))
     elif path.startswith('/accounts/password/reset'):
         retry_url = _reverse('account_reset_password')
-    elif request.method == 'POST' and path:
-        retry_url = path
+    elif referer and 'csrf_retry=1' not in referer and _AccountAdapter(request).is_safe_url(referer):
+        retry_url = referer
+    elif path:
+        retry_url = request.get_full_path() or path
     else:
         retry_url = '/'
 
-    html = _render_to_string(
-        '403_csrf.html',
-        {
-            'no_cookie': reason == _CSRF_REASON_NO_CSRF_COOKIE,
-            'no_referer': reason == _CSRF_REASON_NO_REFERER,
-            'retry_url': retry_url,
-            'is_authenticated': is_authenticated,
-        },
-        request=request,
-    )
+    try:
+        html = _render_to_string(
+            '403_csrf.html',
+            {
+                'no_cookie': reason == _CSRF_REASON_NO_CSRF_COOKIE,
+                'no_referer': reason == _CSRF_REASON_NO_REFERER,
+                'retry_url': retry_url,
+                'is_authenticated': is_authenticated,
+            },
+            request=request,
+        )
+    except Exception:
+        safe_href = _html_escape(retry_url)
+        html = (
+            '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Ошибка 403 — Сессия страницы устарела</title></head>'
+            '<body style="font-family:sans-serif;max-width:560px;margin:48px auto;padding:0 16px;">'
+            '<h1>Ошибка 403.</h1>'
+            '<h4>Упс! Сессия этой страницы устарела :(</h4>'
+            '<p>Защитный токен формы больше не совпадает с текущей сессией. '
+            'Нажмите кнопку ниже, чтобы загрузить свежую страницу.</p>'
+            '<p><a href="{0}">Обновить страницу</a> | <a href="/">На главную</a></p>'
+            '<p>Если ошибка повторяется, <a href="/forum/forum/30/">сообщите нам</a> на форуме.</p>'
+            '</body></html>'
+        ).format(safe_href)
     resp = _HttpResponseForbidden(html, content_type='text/html; charset=utf-8')
     _add_never_cache_headers(resp)
     return resp
