@@ -21,7 +21,7 @@ from django.utils.decorators import method_decorator
 from django.views import generic, View
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 from oauth2client.client import OAuth2WebServerFlow
 from social_core.utils import setting_name
 from user_sessions.models import Session
@@ -32,7 +32,7 @@ from wagtail.core.models import Page
 from custom_user.models import LogMessage, User
 from home.models import PageWithSidebar, LessonPage, ArticlePage, \
     BackUrls, \
-    DefaultPage, IndexPage, PodcastPage
+    DefaultPage, IndexPage, PodcastPage, WagtailPageNavTree
 from home.src.site_import import import_content
 from pure_pagination import Paginator, PaginationMixin
 
@@ -129,16 +129,42 @@ def authorized(request):
     return HttpResponse('')
 
 
+MAX_PG_INT32 = 2147483647
+
+
+@require_safe
 def get_nav_data(request):
-    if "rootId" not in request.GET:
-        return HttpResponse(status=400, content="Root page id not provided")
-    root_id = request.GET['rootId']
-    page_id = int(request.GET['pageId'])
-    page = Page.objects.get(id=page_id)
-    page_tree = page.nav_tree
-    if not page_tree.tree:
+    raw_root_id = request.GET.get('rootId')
+    if not raw_root_id:
+        return HttpResponseBadRequest("Root page id not provided")
+    raw_page_id = request.GET.get('pageId')
+    if not raw_page_id:
+        return HttpResponseBadRequest("Page id not provided")
+
+    try:
+        root_id = int(raw_root_id)
+        page_id = int(raw_page_id)
+    except (TypeError, ValueError):
+        return HttpResponseBadRequest("Invalid page id")
+
+    if root_id < 1 or root_id > MAX_PG_INT32 or page_id < 1 or page_id > MAX_PG_INT32:
+        return HttpResponseBadRequest("Invalid page id")
+
+    try:
+        page = Page.objects.get(id=page_id)
+    except Page.DoesNotExist:
+        return HttpResponseNotFound("Page not found")
+
+    page_tree = WagtailPageNavTree.objects.filter(page=page).first()
+    if page_tree is None or not page_tree.tree:
+        try:
+            root = Page.objects.get(id=root_id)
+        except Page.DoesNotExist:
+            return HttpResponseNotFound("Root page not found")
+        if page_tree is None:
+            page_tree = page.nav_tree
         page_tree.tree = get_nav_tree(
-            root=Page.objects.get(id=root_id),
+            root=root,
             current_page=page
         )
         page_tree.save()

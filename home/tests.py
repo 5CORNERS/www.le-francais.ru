@@ -949,3 +949,148 @@ class GptDisabledAndAdsenseHeadTestCase(TestCase):
             'top',
         )
 
+
+class GetNavDataTests(TestCase):
+    def setUp(self):
+        from wagtail.core.models import Page, Site
+        from home.models import PageWithSidebar
+
+        Page.objects.all().delete()
+        self.wagtail_root = Page.add_root(title='Root', slug='root')
+        Site.objects.create(
+            hostname='www.le-francais.online',
+            root_page=self.wagtail_root,
+            is_default_site=True,
+        )
+        self.nav_root = self.wagtail_root.add_child(
+            instance=PageWithSidebar(
+                title='Section Title',
+                slug='section',
+                menu_title='Section Menu',
+                show_in_menus=True,
+                is_nav_root=True,
+                is_selectable=True,
+                live=True,
+            )
+        )
+        self.child_page = self.nav_root.add_child(
+            instance=PageWithSidebar(
+                title='Lesson Child',
+                slug='lesson-child',
+                menu_title='Child Menu',
+                show_in_menus=True,
+                is_nav_root=False,
+                is_selectable=True,
+                live=True,
+            )
+        )
+
+    def test_empty_root_id_without_page_id_returns_400_and_logs_no_500(self):
+        from django.test import Client, override_settings
+        from log_errors.models import ExceptionLog
+        from user_sessions.models import Session
+
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            resp = client.get('/api/nav/?rootId=', HTTP_HOST='www.le-francais.online')
+
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(ExceptionLog.objects.count(), 0)
+        self.assertEqual(Session.objects.count(), 0)
+
+    def test_missing_or_empty_query_params_return_400(self):
+        from django.test import Client, override_settings
+
+        urls = [
+            '/api/nav/',
+            '/api/nav/?pageId={}'.format(self.child_page.id),
+            '/api/nav/?rootId={}'.format(self.nav_root.id),
+            '/api/nav/?rootId=&pageId={}'.format(self.child_page.id),
+            '/api/nav/?rootId={}&pageId='.format(self.nav_root.id),
+        ]
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            for url in urls:
+                resp = client.get(url, HTTP_HOST='www.le-francais.online')
+                self.assertEqual(resp.status_code, 400, msg='Expected 400 for {}'.format(url))
+
+    def test_non_integer_or_out_of_range_ids_return_400(self):
+        from django.test import Client, override_settings
+
+        urls = [
+            '/api/nav/?rootId=1&pageId=None',
+            '/api/nav/?rootId=undefined&pageId=undefined',
+            '/api/nav/?rootId=abc&pageId=1',
+            '/api/nav/?rootId=0&pageId=1',
+            '/api/nav/?rootId=-1&pageId=1',
+            '/api/nav/?rootId=1&pageId=999999999999999999',
+            '/api/nav/?rootId=999999999999999999&pageId=1',
+        ]
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            for url in urls:
+                resp = client.get(url, HTTP_HOST='www.le-francais.online')
+                self.assertEqual(resp.status_code, 400, msg='Expected 400 for {}'.format(url))
+
+    def test_nonexistent_page_or_root_returns_404_without_orphan_nav_tree(self):
+        from django.test import Client, override_settings
+        from home.models import WagtailPageNavTree
+
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            resp_missing_page = client.get(
+                '/api/nav/?rootId={}&pageId=999999'.format(self.nav_root.id),
+                HTTP_HOST='www.le-francais.online',
+            )
+            self.assertEqual(resp_missing_page.status_code, 404)
+
+            resp_missing_root = client.get(
+                '/api/nav/?rootId=999999&pageId={}'.format(self.child_page.id),
+                HTTP_HOST='www.le-francais.online',
+            )
+            self.assertEqual(resp_missing_root.status_code, 404)
+            self.assertFalse(WagtailPageNavTree.objects.filter(page=self.child_page).exists())
+
+    def test_post_method_returns_405(self):
+        from django.test import Client, override_settings
+
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            resp = client.post(
+                '/api/nav/?rootId={}&pageId={}'.format(self.nav_root.id, self.child_page.id),
+                HTTP_HOST='www.le-francais.online',
+            )
+        self.assertEqual(resp.status_code, 405)
+
+    def test_valid_request_builds_caches_and_returns_nav_tree_json(self):
+        import json
+        from django.test import Client, override_settings
+        from home.models import WagtailPageNavTree
+
+        url = '/api/nav/?rootId={}&pageId={}'.format(self.nav_root.id, self.child_page.id)
+        with override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage'):
+            client = Client()
+            resp = client.get(url, HTTP_HOST='www.le-francais.online')
+
+            self.assertEqual(resp.status_code, 200)
+            data = json.loads(resp.content.decode('utf-8'))
+            self.assertIsInstance(data, list)
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]['text'], 'Section Menu')
+            self.assertEqual(len(data[0]['nodes']), 1)
+            child_node = data[0]['nodes'][0]
+            self.assertEqual(child_node['text'], 'Child Menu')
+            self.assertEqual(child_node['state'], {'selected': True})
+            self.assertIs(child_node['selectable'], False)
+
+            nav_tree = WagtailPageNavTree.objects.get(page=self.child_page)
+            self.assertEqual(nav_tree.tree, data)
+
+            nav_tree.tree = [{'text': 'Cached'}]
+            nav_tree.save()
+
+            cached_resp = client.get(url, HTTP_HOST='www.le-francais.online')
+            self.assertEqual(cached_resp.status_code, 200)
+            self.assertEqual(json.loads(cached_resp.content.decode('utf-8')), [{'text': 'Cached'}])
+
+
