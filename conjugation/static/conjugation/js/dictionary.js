@@ -597,6 +597,20 @@
   }
 
   /**
+   * Returns the article our server put in the page, or null if there is none for this verb.
+   */
+  function readEmbeddedArticle(verbId) {
+    const el = document.getElementById('coverbe-article');
+    if (!el) return null;
+    try {
+      const data = JSON.parse(el.textContent);
+      return data && data.verb && data.verb.normalize() === verbId.normalize() ? data : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
    * Main initialization function for any containers matching dictionnaire selector
    */
   async function init() {
@@ -629,6 +643,14 @@
 
       if (!verbId) {
         verbId = 'etre'; // Fallback default
+      }
+
+      const embedded = readEmbeddedArticle(verbId);
+      if (embedded) {
+        container._dictData = embedded;
+        container._dictVerbId = verbId;
+        renderDictionary(container, embedded, verbId);
+        return;
       }
 
       // 2. Put container in Loading state
