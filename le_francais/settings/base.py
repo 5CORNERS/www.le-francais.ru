@@ -226,6 +226,12 @@ SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT") == "True"
 # TipTap forum editor is the default; set FORUM_EDITOR_LEGACY=True to roll back to the legacy jQuery editor
 FORUM_EDITOR_LEGACY = os.environ.get("FORUM_EDITOR_LEGACY", "False").strip().lower() in ("true", "1", "yes")
 
+# Verb pages show our stored copy of the Coverbe articles; while off, browsers request them from Coverbe
+COVERBE_LOCAL_ARTICLES = os.environ.get("COVERBE_LOCAL_ARTICLES", "False").strip().lower() in ("true", "1", "yes")
+# Shared with the Coverbe Firebase functions; while empty, pushes are refused
+COVERBE_SYNC_SECRET = os.environ.get("COVERBE_SYNC_SECRET", "").strip()
+COVERBE_EXPORT_URL = os.environ.get("COVERBE_EXPORT_URL", "https://coverbe.web.app/api/export/articles")
+
 # Redirect only /accounts/*
 # SECURE_REDIRECT_EXEMPT = [
 #     '^(?!.*accounts).*$',

@@ -12,6 +12,7 @@ from wagtail.core import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
 from conjugation.sitemap import ConjugationSwitchesSitemap
+from conjugation.views import coverbe_push
 from custom_user.views import logout_view
 from forum.sitemap_generator import ForumSitemap, TopicSitemap
 # from custom_user.forms import MyCustomUserForm
@@ -67,6 +68,7 @@ urlpatterns = [
     url(r'^search/$', search_views.search, name='search'),
 
     url(r'^import/', include(site_import_urls)),
+    url(r'^api/coverbe/articles/$', coverbe_push, name='coverbe_push'),
     url(r'^api/', include(api_urls, namespace='api')),
     url(r'^api/auth/', include('custom_user.api_urls')),
     url(r'^api/', include(service_urls)),

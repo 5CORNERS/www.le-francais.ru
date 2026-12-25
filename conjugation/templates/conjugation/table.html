@@ -47,6 +47,8 @@
 {% endblock %}
 
 {% block extra_css %}
+    {# The embedded article is shown at once, so its styles cannot wait for init.js #}
+    {% if coverbe_article_json %}<link href="{% static "conjugation/css/dictionary.min.css" %}" rel="stylesheet" type="text/css">{% endif %}
 
     <style>
         {% for mood in table.moods %}
@@ -132,6 +134,7 @@
 	{% load i18n site_tags %}
 
     <div class="container conj-container pt-3">
+        {% if coverbe_article_json %}<script type="application/json" id="coverbe-article">{{ coverbe_article_json }}</script>{% endif %}
         <div class="conj-table">
             <div class="top_mobile">
                 {% conjugation_advertisement_body 'conjugations_mobile_top' %}
