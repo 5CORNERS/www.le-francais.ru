@@ -569,3 +569,13 @@ def index_tuple(l, value, index=0):
 		if t[index] == value:
 			return pos
 	raise ValueError("list.index(x): x not in list")
+
+
+class CoverbeArticle(models.Model):
+	"""An article pushed by Coverbe. The row stays, without payload, after a deletion."""
+	verb = models.CharField(max_length=128, unique=True)
+	payload = models.TextField(null=True, blank=True)
+	as_of = models.DateTimeField()
+
+	def __str__(self):
+		return self.verb
