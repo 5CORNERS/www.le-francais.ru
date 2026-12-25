@@ -1,13 +1,19 @@
 import json
+import os
 from datetime import datetime, timedelta
+from io import StringIO
 from unittest import mock
 
+import requests
+from django.core.management import CommandError, call_command
 from django.db.models.query import QuerySet
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
+from django.utils.html import conditional_escape
+from wagtail.core.models import Page, Site
 
-from conjugation.coverbe import parse_as_of, store_article
-from conjugation.models import CoverbeArticle
+from conjugation.coverbe import article_for_page, json_for_script, parse_as_of, store_article
+from conjugation.models import CoverbeArticle, Template, Verb
 
 T1 = datetime(2026, 12, 25, 10, 0, tzinfo=timezone.utc)
 T2 = T1 + timedelta(minutes=1)
@@ -114,3 +120,121 @@ class PushTests(TestCase):
 
     def test_get_not_allowed(self):
         self.assertEqual(self.client.get(self.url, secure=True).status_code, 405)
+
+
+@override_settings(COVERBE_SYNC_SECRET='s3cret', COVERBE_EXPORT_URL='https://coverbe.test/export')
+class SyncTests(TestCase):
+    def sync(self, data, status=200):
+        response = mock.Mock(status_code=status)
+        response.json.side_effect = data if isinstance(data, Exception) else None
+        response.json.return_value = data
+        response.raise_for_status.side_effect = requests.HTTPError('500') if status >= 400 else None
+        with mock.patch('conjugation.coverbe.requests.get', return_value=response) as get:
+            call_command('sync_coverbe_articles', stdout=StringIO())
+        return get
+
+    def export(self, *articles, **changes):
+        data = {'asOf': '2026-12-25T10:01:00.000Z', 'count': len(articles), 'articles': list(articles)}
+        data.update(changes)
+        return data
+
+    def test_stores_and_marks_missing_deleted(self):
+        store_article('parler', {'verb': 'parler', 'n': 1}, T1)
+        store_article('finir', {'verb': 'finir'}, T1)
+        self.sync(self.export({'verb': 'parler', 'n': 2}, {'verb': 'aller'}))
+        rows = {row.verb: row.payload for row in CoverbeArticle.objects.all()}
+        self.assertEqual(json.loads(rows['parler'])['n'], 2)
+        self.assertEqual(json.loads(rows['aller']), {'verb': 'aller'})
+        self.assertIsNone(rows['finir'])
+
+    def test_keeps_article_pushed_after_export(self):
+        store_article('finir', {'verb': 'finir'}, T3)
+        self.sync(self.export({'verb': 'parler'}))
+        self.assertIsNotNone(CoverbeArticle.objects.get(verb='finir').payload)
+
+    def test_bad_export_changes_nothing(self):
+        store_article('finir', {'verb': 'finir'}, T1)
+        parler = {'verb': 'parler'}
+        no_time = self.export(parler)
+        del no_time['asOf']
+        cases = [(self.export(), 200), (self.export(parler, count=2), 200), (self.export(parler, {'n': 1}), 200),
+                 (self.export(parler, parler), 200), (no_time, 200), ([], 200), (self.export(parler), 500),
+                 (ValueError('not JSON'), 200)]
+        for data, status in cases:
+            with self.subTest(data=data, status=status):
+                with self.assertRaises(CommandError):
+                    self.sync(data, status)
+        row = CoverbeArticle.objects.get()
+        self.assertEqual((row.verb, json.loads(row.payload), row.as_of), ('finir', {'verb': 'finir'}, T1))
+
+    def test_connection_failure_is_reported(self):
+        with mock.patch('conjugation.coverbe.requests.get', side_effect=requests.ConnectionError('down')):
+            with self.assertRaises(CommandError):
+                call_command('sync_coverbe_articles', stdout=StringIO())
+
+    def test_sends_secret(self):
+        get = self.sync(self.export({'verb': 'parler'}))
+        get.assert_called_once_with(
+            'https://coverbe.test/export', headers={'Authorization': 'Bearer s3cret'}, timeout=60)
+
+
+def read_testdata(name):
+    path = os.path.join(os.path.dirname(__file__), 'testdata', name)
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+class ArticleForPageTests(TestCase):
+    def test_missing_or_deleted_article_payload(self):
+        # The fixture is Coverbe's own answer for a verb without an article.
+        expected = read_testdata('coverbe_no_article.json')
+        self.assertEqual(article_for_page('zzzzzz'), expected)
+        store_article('zzzzzz', None, T1)
+        self.assertEqual(article_for_page('zzzzzz'), expected)
+
+    def test_link_uses_base64url_without_padding(self):
+        self.assertIn('"https://coverbe.web.app/w6p0cmU"', article_for_page('\u00eatre')['comment'])
+
+    def test_json_is_safe_in_script(self):
+        data = {'a': '</script><!--&\u2028\u2029', 'b': 'глагол'}
+        text = json_for_script(data)
+        for char in '<>&\u2028\u2029':
+            self.assertNotIn(char, text)
+        self.assertEqual(json.loads(text), data)
+        self.assertEqual(conditional_escape(text), text)
+
+
+@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class VerbPageTests(TestCase):
+    marker = '<script type="application/json" id="coverbe-article">'
+
+    def setUp(self):
+        root = Page.objects.filter(depth=1).first() or Page.add_root(title='Root', slug='root')
+        Site.objects.create(hostname='testserver', root_page=root, is_default_site=True)
+        template = Template.objects.create(name='aim:er', new_data=read_testdata('template_aimer.json'))
+        for homonym, no_accents in ((None, 'parler'), (1, 'ressortir'), (2, 'ressortir')):
+            Verb.objects.create(
+                infinitive=no_accents, infinitive_no_accents=no_accents, homonym=homonym, template=template,
+                main_part=no_accents[:-2], main_part_no_accents=no_accents[:-2])
+
+    def embedded(self, url):
+        response = self.client.get(url, secure=True)
+        self.assertEqual(response.status_code, 200)
+        parts = response.content.decode('utf-8').split(self.marker)
+        return [json.loads(part.split('</script>')[0]) for part in parts[1:]]
+
+    @override_settings(COVERBE_LOCAL_ARTICLES=True)
+    def test_page_embeds_article_once_when_on(self):
+        store_article('parler', {'verb': 'parler', 'n': 1}, T1)
+        self.assertEqual(self.embedded('/conjugaison/parler/'), [{'verb': 'parler', 'n': 1}])
+
+    @override_settings(COVERBE_LOCAL_ARTICLES=False)
+    def test_page_has_no_article_when_off(self):
+        store_article('parler', {'verb': 'parler', 'n': 1}, T1)
+        self.assertEqual(self.embedded('/conjugaison/parler/'), [])
+
+    @override_settings(COVERBE_LOCAL_ARTICLES=True)
+    def test_homonyms_share_article(self):
+        store_article('ressortir', {'verb': 'ressortir', 'n': 1}, T1)
+        for url in ('/conjugaison/ressortir/', '/conjugaison/ressortir_2/'):
+            self.assertEqual(self.embedded(url), [{'verb': 'ressortir', 'n': 1}])

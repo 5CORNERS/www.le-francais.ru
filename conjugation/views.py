@@ -308,6 +308,8 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 			})
 		return render(request, 'conjugation/table.html', {
 			'v': verb,
+			'coverbe_article_json': coverbe.json_for_script(coverbe.article_for_page(verb.infinitive))
+				if settings.COVERBE_LOCAL_ARTICLES else None,
 			'reflexive': bool(reflexive),
 			'can_be_reflexive': verb.can_reflexive or verb.can_be_pronoun,
 			'reflexive_only': verb.reflexive_only,
