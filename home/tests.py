@@ -1094,3 +1094,56 @@ class GetNavDataTests(TestCase):
             self.assertEqual(json.loads(cached_resp.content.decode('utf-8')), [{'text': 'Cached'}])
 
 
+class WalletOneRemovedTests(TestCase):
+    """Wallet One is no longer used: its public endpoints must not exist."""
+
+    def setUp(self):
+        from custom_user.models import User
+        from django.test import override_settings
+        from home.models import PageWithSidebar
+        from wagtail.core.models import Page, Site
+
+        Page.objects.all().delete()
+        root = Page.add_root(title='Root', slug='root')
+        home_page = root.add_child(
+            instance=PageWithSidebar(title='Home', slug='home', menu_title='Home', live=True))
+        Site.objects.create(
+            hostname='www.le-francais.online', root_page=home_page, is_default_site=True)
+
+        static_override = override_settings(
+            STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+        static_override.enable()
+        self.addCleanup(static_override.disable)
+        self.user = User.objects.create_user(
+            username='payer', email='payer@example.com', password='secret')
+
+    def test_webhook_get_returns_404(self):
+        resp = self.client.get('/payments/wallet_one/', HTTP_HOST='www.le-francais.online')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_webhook_post_with_bad_signature_returns_404_and_keeps_payment_status(self):
+        from home.models import Payment
+
+        payment = Payment.objects.create(user=self.user, cups_amount=1, status=1)
+        resp = self.client.post('/payments/wallet_one/', {
+            'WMI_SIGNATURE': 'forged',
+            'WMI_PAYMENT_NO': payment.id,
+            'WMI_ORDER_STATE': 'Accepted',
+        }, HTTP_HOST='www.le-francais.online')
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, 1)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_old_shop_page_returns_404(self):
+        self.client.force_login(self.user)
+        resp = self.client.get('/payments/wallet_one_payments/', HTTP_HOST='www.le-francais.online')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_tinkoff_payments_page_still_loads(self):
+        self.client.force_login(self.user)
+        # no-redirect=1 skips the GeoIP currency redirect to the EU site.
+        resp = self.client.get('/payments/?no-redirect=1', HTTP_HOST='www.le-francais.online')
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, 'payments/tinkoff_payments.html')
+
+

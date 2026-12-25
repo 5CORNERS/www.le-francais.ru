@@ -33,8 +33,6 @@ api_urls = [
 payment_urls = [
     url('^success/$', views.PaymentResult.as_view(), name='tinkoff:payment_result_page_success'),
     url('^fail/$', views.PaymentResult.as_view(), name='tinkoff:payment_result_page_fail'),
-    url('^wallet_one/$', views.WlletOneNotifications.as_view(), name='wmi_notification'),
-    url('^wallet_one_payments/$', views.PaymentsView.as_view(), name='second_payments'),
     url('^$', views.TinkoffPayments.as_view(), name='payments'),
 ]
 

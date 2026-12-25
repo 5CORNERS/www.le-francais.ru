@@ -4,12 +4,11 @@ import string
 from typing import List
 
 from django import template
-from django.conf import settings
 
 from custom_user.models import User
 from home.models import IndexReviews, AdUnit
-from home.models import PageLayoutAdvertisementSnippet, LessonPage, Payment
-from home.utils import get_signature, files_le_francais_url, \
+from home.models import PageLayoutAdvertisementSnippet, LessonPage
+from home.utils import files_le_francais_url, \
     is_gpt_disabled
 from pybb.models import Topic, Post
 
@@ -135,53 +134,6 @@ def check_user_lesson(user: User, lesson: LessonPage):
     elif lesson in user.payed_lessons.all():
         return True
     return False
-
-
-@register.assignment_tag()
-def get_payment_by_id(id: str):
-    return Payment.objects.get(id=id)
-
-
-@register.inclusion_tag('tags/payment_form.html', takes_context=True)
-def payment_params(context, payment):
-    merchant_id = settings.WALLET_ONE_MERCHANT_ID
-
-    if payment.cups_amount == 1:
-        payment_amount = 78
-    elif payment.cups_amount == 5:
-        payment_amount = 345
-    elif payment.cups_amount == 10:
-        payment_amount = 590
-    elif payment.cups_amount == 20:
-        payment_amount = 980
-    elif payment.cups_amount == 50:
-        payment_amount = 1950
-
-    currency_id = u'643'  ## Russian rubles
-    payment_no = payment.id
-    description = "www.le-francais.ru -- Покупка " + str(
-        payment.cups_amount) + " «чашек кофе»."
-    success_url = "https://www.le-francais.ru/payments?success"
-    fail_url = "https://www.le-francais.ru/payments?fail"
-    expired_date = payment.expired_date().isoformat()
-    customer_email = payment.user.email
-
-    params = [
-        ('WMI_MERCHANT_ID', merchant_id),
-        ('WMI_PAYMENT_AMOUNT', payment_amount),
-        ('WMI_CURRENCY_ID', currency_id),
-        ('WMI_PAYMENT_NO', payment_no),
-        ('WMI_DESCRIPTION', description),
-        ('WMI_SUCCESS_URL', success_url),
-        ('WMI_FAIL_URL', fail_url),
-        ('WMI_EXPIRED_DATE', expired_date),
-        ('WMI_CUSTOMER_EMAIL', customer_email),
-    ]
-
-    signature = get_signature(params)
-    params.append(('WMI_SIGNATURE', signature))
-
-    return {'params': params}
 
 
 @register.assignment_tag()

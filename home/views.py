@@ -46,7 +46,6 @@ from tinkoff_merchant.services import MerchantAPI
 from .forms import ChangeUsername, AorPostForm
 from django.contrib.admin.views.decorators import staff_member_required
 from home.models import UserLesson
-from .models import Payment
 from .utils import message_left, get_nav_tree, files_le_francais_url, get_currency
 
 if "mailer" in settings.INSTALLED_APPS:
@@ -553,108 +552,6 @@ class PaymentResult(View):
                       context={'back_url_success': success_url,
                                'back_url_fail': fail_url, 'success': success,
                                'payment': payment})
-
-
-class PaymentsView(View):
-    base_template = 'payments/base_payments.html'
-    success_template = 'payments/success.html'
-    fail_template = 'payments/fail.html'
-    proceed_template = 'payments/payments_proceed.html'
-
-    @method_decorator(login_required)
-    def get(self, request, *args, **kwargs):
-        data = dict(cards=[
-            {'title': "1 чашечка", 'image': "images/coffee_1.png",
-             'description': None,
-             'price1': "<s>По цене стаканчика кофе в <b>McDonalds</b></s>",
-             'cups_amount': 1, 'price2': 68},
-            {'title': "5 чашечек", 'image': "images/coffee_5.png",
-             'description': None, 'price1': "по 59 ₽", 'cups_amount': 5,
-             'price2': 295},
-            {'title': "10 чашечек", 'image': "images/coffee_10.png",
-             'description': None, 'price1': "по 49 ₽", 'cups_amount': 10,
-             'price2': 490},
-            {'title': "20 чашечек", 'image': "images/coffee_20.png",
-             'description': None, 'price1': "по 39 ₽", 'cups_amount': 20,
-             'price2': 780},
-            {'title': "50 чашечек", 'image': "images/coffee_50.png",
-             'description': '''Хватит, чтобы угощать целый год.''',
-             'price1': "по 34 ₽", 'cups_amount': 50, 'price2': 1690},
-        ])
-        return render(request, self.base_template, data)
-
-    @method_decorator(login_required)
-    def post(self, request, *args, **kwargs):
-        if 'cup_amount' in request.POST:
-            payment = Payment.objects.create(user=request.user,
-                                             cups_amount=int(
-                                                 request.POST['cup_amount']))
-            if "success_url" in request.POST and "fail_url" in request.POST:
-                host = request.get_host()
-                params = payment.get_params(
-                    success_url=request.scheme + "://" + host + request.POST['success_url'],
-                    fail_url=request.scheme + "://" + host + request.POST['fail_url'])
-            else:
-                params = payment.get_params()
-            return JsonResponse(params, safe=True)
-
-
-from urllib.parse import quote
-from .utils import get_signature
-
-
-@method_decorator(csrf_exempt, name='dispatch')
-class WlletOneNotifications(View):
-    def dispatch(self, request, *args, **kwargs):
-        return super(WlletOneNotifications, self).dispatch(request, *args,
-                                                           **kwargs)
-
-    def get(self):
-        return self.answer("Retry", "Must be POST")
-
-    def post(self, request):
-        if 'WMI_SIGNATURE' not in request.POST:
-            return self.answer('Retry', "Отсутствует параметр WMI_SIGNATURE")
-        if 'WMI_PAYMENT_NO' not in request.POST:
-            return self.answer('Retry', "Отсутствует параметр WMI_PAYMENT_NO")
-        if 'WMI_ORDER_STATE' not in request.POST:
-            return self.answer('Retry', "Отсутствует параметр WMI_ORDER_STATE")
-
-        signature = get_signature(self.get_params(request.POST)).decode(
-            'utf-8')
-
-        payment = Payment.objects.get(id=str(request.POST["WMI_PAYMENT_NO"]))
-
-        if signature == request.POST["WMI_SIGNATURE"]:
-            if request.POST["WMI_ORDER_STATE"].upper() == "ACCEPTED":
-                if not payment.status == 1:
-                    payment.activate_payment()
-                return self.answer("Ok", "Заказ #" + request.POST[
-                    "WMI_PAYMENT_NO"] + " оплачен!")
-            else:
-                payment.status = 3
-                payment.save()
-                return self.answer("Retry",
-                                   "Неверное состояние " + request.POST[
-                                       "WMI_ORDER_STATE"])
-        else:
-            payment.status = 2
-            payment.save()
-            return self.answer("Retry", "Неверная подпись " + request.POST[
-                "WMI_SIGNATURE"])
-
-    def answer(self, result, description):
-        response = HttpResponse(
-            'WMI_RESULT=' + result + '&' + 'WMI_DESCRIPTION=' + quote(
-                description), content_type="text/plain")
-        return response
-
-    def get_params(self, post):
-        params = []
-        for key, value in post.items():
-            if not key == "WMI_SIGNATURE":
-                params.append((key, value))
-        return params
 
 
 class Search(PaginationMixin, generic.ListView):

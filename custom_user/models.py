@@ -224,10 +224,6 @@ class User(AbstractUser):
 		through='home.UserLesson',
 		related_name='paid_users')
 
-	def activate_payment(self, payment):
-		self.add_cups(payment.cups_amount)
-		self.save()
-
 	objects = CustomUserManager()
 	USERNAME_FIELD = 'username'
 	EMAIL_FIELD = 'email'

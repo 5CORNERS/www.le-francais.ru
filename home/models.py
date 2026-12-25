@@ -1,6 +1,5 @@
 from __future__ import absolute_import, unicode_literals
 
-import datetime
 import json
 import re
 from io import StringIO, BytesIO
@@ -46,7 +45,7 @@ from .blocks.LeFrancaisAdUnit import LeFrancaisAdUnitBlock, \
 from .blocks.PlayerPlusBlock import PlayerPlusBlock
 from .blocks.RichTextBlockWithFeatures import RichTextBlock
 from .pay54 import Pay34API
-from .utils import message, parse_tab_delimited_srt_file, sub_html, create_document_from_transcript_srt, \
+from .utils import parse_tab_delimited_srt_file, sub_html, create_document_from_transcript_srt, \
     get_html_and_map_from_docx, json_for_script
 
 PAGE_CHOICES = (
@@ -1066,6 +1065,7 @@ class UserLesson(models.Model):
 
 
 class Payment(models.Model):
+    """History of payments made through Wallet One (no longer used). Current payments: tinkoff_merchant.Payment."""
     cups_amount = models.IntegerField()
     user = models.ForeignKey('custom_user.User', related_name='payments', null=True, on_delete=models.SET_NULL)
     datetime_create = models.fields.DateTimeField(auto_now_add=True)
@@ -1086,68 +1086,8 @@ class Payment(models.Model):
     def e_product_quantity(self):
         return self.cups_amount
 
-    def activate_payment(self):
-        self.user.activate_payment(self)
-        self.status = 1
-        self.save()
-
-    def expired_date(self):
-        return self.datetime_create + datetime.timedelta(weeks=3)
-
     def __str__(self):
         return 'Payment ' + str(self.id)
-
-    def get_params(self, success_url="https://www.le-francais.ru/payments?success",
-                   fail_url="https://www.le-francais.ru/payments?fail"):
-        merchant_id = settings.WALLET_ONE_MERCHANT_ID
-
-        if self.cups_amount == 1:
-            payment_amount = 68
-            self.e_product_sku = 'C01'
-            self.e_product_price = 68
-        elif self.cups_amount == 5:
-            payment_amount = 295
-            self.e_product_sku = 'C05'
-            self.e_product_price = 59
-        elif self.cups_amount == 10:
-            payment_amount = 490
-            self.e_product_sku = 'C10'
-            self.e_product_price = 49
-        elif self.cups_amount == 20:
-            payment_amount = 780
-            self.e_product_sku = 'C20'
-            self.e_product_price = 39
-        elif self.cups_amount == 50:
-            payment_amount = 1690
-            self.e_product_sku = 'C50'
-            self.e_product_price = 34
-
-        self.e_transaction_total = payment_amount
-        self.save()
-        currency_id = u'643'  # Russian rubles
-        payment_no = self.id
-        description = "www.le-francais.ru -- Покупка " + message(self.cups_amount, 'чашечки', 'чашечек',
-                                                                 'чашечек') + " кофе."
-        expired_date = self.expired_date().isoformat()
-        customer_email = self.user.email
-        success_url = success_url + "&payment_amount={0}&payment_id={1}".format(str(payment_amount), str(self.id))
-
-        params = [
-            ('WMI_MERCHANT_ID', merchant_id, 'merchant_id'),
-            ('WMI_PAYMENT_AMOUNT', payment_amount, 'payment_amount'),
-            ('WMI_CURRENCY_ID', currency_id, 'currency_id'),
-            ('WMI_PAYMENT_NO', payment_no, 'payment_no'),
-            ('WMI_DESCRIPTION', description, 'description'),
-            ('WMI_SUCCESS_URL', success_url, 'success_url'),
-            ('WMI_FAIL_URL', fail_url, 'fail_url'),
-            ('WMI_EXPIRED_DATE', expired_date, 'expired_date'),
-            ('WMI_CUSTOMER_EMAIL', customer_email, 'customer_email'),
-        ]
-        from .utils import get_signature
-        signature = get_signature(params).decode('utf-8')
-        params.append(('WMI_SIGNATURE', signature, 'signature'))
-
-        return {'params': params}
 
 
 class BackUrls(models.Model):
