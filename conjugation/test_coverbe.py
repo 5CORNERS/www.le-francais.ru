@@ -44,6 +44,10 @@ class StoreArticleTests(TestCase):
         self.assertFalse(store_article('parler', {'verb': 'parler'}, T1))
         self.assertIsNone(CoverbeArticle.objects.get().payload)
 
+    def test_payload_carries_the_normalized_verb(self):
+        store_article('parler ', {'verb': 'parler '}, T1)
+        self.assertEqual(json.loads(CoverbeArticle.objects.get().payload), {'verb': 'parler'})
+
     def test_accent_forms_share_one_row(self):
         store_article('e\u0301tudier', {'verb': 'x'}, T1)
         store_article('\u00e9tudier', {'verb': 'x'}, T2)
@@ -158,7 +162,7 @@ class SyncTests(TestCase):
         no_time = self.export(parler)
         del no_time['asOf']
         cases = [(self.export(), 200), (self.export(parler, count=2), 200), (self.export(parler, {'n': 1}), 200),
-                 (self.export(parler, parler), 200), (no_time, 200), ([], 200), (self.export(parler), 500),
+                 (self.export(parler, {'verb': 5}), 200), (no_time, 200), ([], 200), (self.export(parler), 500),
                  (ValueError('not JSON'), 200)]
         for data, status in cases:
             with self.subTest(data=data, status=status):
@@ -166,6 +170,21 @@ class SyncTests(TestCase):
                     self.sync(data, status)
         row = CoverbeArticle.objects.get()
         self.assertEqual((row.verb, json.loads(row.payload), row.as_of), ('finir', {'verb': 'finir'}, T1))
+
+    def test_odd_verb_ids_do_not_stop_the_sync(self):
+        store_article('finir', {'verb': 'finir'}, T1)
+        for articles in (
+                [{'verb': 'e\u0301tudier', 'n': 1}, {'verb': '\u00e9tudier', 'n': 2}, {'verb': ' '}, {'verb': 'a' * 129}],
+                [{'verb': '\u00e9tudier', 'n': 2}, {'verb': '\u00e9tudier ', 'n': 3}]):
+            with self.subTest(articles=articles):
+                CoverbeArticle.objects.exclude(verb='finir').delete()
+                self.sync(self.export(*articles))
+                row = CoverbeArticle.objects.exclude(verb='finir').get()
+                self.assertEqual(json.loads(row.payload), {'verb': '\u00e9tudier', 'n': 2})
+
+    def test_only_odd_ids_is_a_bad_export(self):
+        with self.assertRaises(CommandError):
+            self.sync(self.export({'verb': ' '}))
 
     def test_connection_failure_is_reported(self):
         with mock.patch('conjugation.coverbe.requests.get', side_effect=requests.ConnectionError('down')):
@@ -227,6 +246,12 @@ class VerbPageTests(TestCase):
     def test_page_embeds_article_once_when_on(self):
         store_article('parler', {'verb': 'parler', 'n': 1}, T1)
         self.assertEqual(self.embedded('/conjugaison/parler/'), [{'verb': 'parler', 'n': 1}])
+
+    @override_settings(COVERBE_LOCAL_ARTICLES=True)
+    def test_styles_load_before_the_embedded_article_is_shown(self):
+        html = self.client.get('/conjugaison/parler/', secure=True).content.decode('utf-8')
+        css = html.find('conjugation/css/dictionary.min.css" rel="stylesheet"')
+        self.assertTrue(0 < css < html.find('class="dictionnaire"'))
 
     @override_settings(COVERBE_LOCAL_ARTICLES=False)
     def test_page_has_no_article_when_off(self):

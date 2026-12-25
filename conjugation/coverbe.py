@@ -43,7 +43,7 @@ def parse_as_of(value):
 def store_article(verb, article, as_of):
     """Store an article, or its deletion (None), unless we hold a newer one."""
     verb = normalize_verb(verb)
-    payload = None if article is None else json.dumps(article, ensure_ascii=False)
+    payload = None if article is None else json.dumps(dict(article, verb=verb), ensure_ascii=False)
 
     def update_older():
         return CoverbeArticle.objects.filter(verb=verb, as_of__lt=as_of).update(
@@ -90,6 +90,31 @@ def fetch_export():
     return response.json()
 
 
+def _select_articles(exported):
+    """Return one article per verb, and the IDs left out.
+
+    Coverbe accepts any text as an ID, so one odd ID must not stop the whole sync.
+    """
+    articles, skipped = {}, []
+    # Properly written IDs come first and win over variants of the same verb
+    for article in sorted(exported, key=_is_odd):
+        try:
+            verb = _check_article(article)
+        except ValueError:
+            verb = None
+        if verb is None or verb in articles:
+            skipped.append(article['verb'])
+        else:
+            articles[verb] = article
+    return articles, skipped
+
+
+def _is_odd(article):
+    if not isinstance(article, dict) or not isinstance(article.get('verb'), str):
+        raise ValueError('the export is malformed')
+    return article['verb'] != normalize_verb(article['verb'])
+
+
 def apply_export(data):
     """Bring all articles in line with a full export; pushes newer than it are kept.
 
@@ -98,9 +123,11 @@ def apply_export(data):
     if not isinstance(data, dict) or not isinstance(data.get('articles'), list):
         raise ValueError('not an export')
     as_of = parse_as_of(data.get('asOf'))
-    articles = {_check_article(article): article for article in data['articles']}
-    if not articles or not len(articles) == len(data['articles']) == data.get('count'):
-        raise ValueError('the export is empty or incomplete')
+    if len(data['articles']) != data.get('count'):
+        raise ValueError('the export is incomplete')
+    articles, skipped = _select_articles(data['articles'])
+    if not articles:
+        raise ValueError('the export is empty')
 
     with transaction.atomic():
         stored = sum(store_article(verb, article, as_of) for verb, article in articles.items())
@@ -108,7 +135,7 @@ def apply_export(data):
                    .filter(payload__isnull=False, as_of__lt=as_of)
                    .exclude(verb__in=list(articles))
                    .update(payload=None, as_of=as_of))
-    return {'stored': stored, 'deleted': deleted, 'unchanged': len(articles) - stored}
+    return {'stored': stored, 'deleted': deleted, 'unchanged': len(articles) - stored, 'skipped': skipped}
 
 
 def article_for_page(infinitive):

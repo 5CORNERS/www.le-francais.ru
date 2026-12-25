@@ -47,6 +47,8 @@
 {% endblock %}
 
 {% block extra_css %}
+    {# The embedded article is shown at once, so its styles cannot wait for init.js #}
+    {% if coverbe_article_json %}<link href="{% static "conjugation/css/dictionary.min.css" %}" rel="stylesheet" type="text/css">{% endif %}
 
     <style>
         {% for mood in table.moods %}
