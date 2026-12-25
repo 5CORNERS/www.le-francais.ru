@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from django.db.models.query import QuerySet
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from conjugation.coverbe import parse_as_of, store_article
@@ -56,3 +56,61 @@ class StoreArticleTests(TestCase):
         with mock.patch.object(QuerySet, 'update', update):
             self.assertTrue(store_article('parler', {'verb': 'parler', 'n': 2}, T2))
         self.assertEqual(json.loads(CoverbeArticle.objects.get().payload)['n'], 2)
+
+
+@override_settings(COVERBE_SYNC_SECRET='s3cret')
+class PushTests(TestCase):
+    url = '/api/coverbe/articles/'
+
+    def push(self, body, auth='Bearer s3cret'):
+        headers = {} if auth is None else {'HTTP_AUTHORIZATION': auth}
+        if not isinstance(body, str):
+            body = json.dumps(body)
+        return self.client.post(self.url, body, content_type='application/json', secure=True, **headers)
+
+    def body(self, **changes):
+        data = {'verb': 'parler', 'asOf': '2026-12-25T10:01:00.000Z', 'article': {'verb': 'parler', 'n': 1}}
+        data.update(changes)
+        return data
+
+    def test_stores_article(self):
+        self.assertEqual(self.push(self.body()).status_code, 204)
+        row = CoverbeArticle.objects.get()
+        self.assertEqual((row.verb, json.loads(row.payload)['n'], row.as_of), ('parler', 1, T2))
+
+    def test_deletes_article(self):
+        store_article('parler', {'verb': 'parler'}, T1)
+        self.assertEqual(self.push(self.body(article=None)).status_code, 204)
+        self.assertIsNone(CoverbeArticle.objects.get().payload)
+
+    def test_older_push_is_accepted_but_ignored(self):
+        store_article('parler', {'verb': 'parler', 'n': 9}, T3)
+        self.assertEqual(self.push(self.body()).status_code, 204)
+        self.assertEqual(json.loads(CoverbeArticle.objects.get().payload)['n'], 9)
+
+    def test_rejects_bad_or_missing_secret(self):
+        for auth in ('Bearer wrong', 's3cret', 'Bearer \u00e9', None):
+            with self.subTest(auth=auth):
+                self.assertEqual(self.push(self.body(), auth=auth).status_code, 401)
+        self.assertFalse(CoverbeArticle.objects.exists())
+
+    def test_rejects_everything_when_secret_unset(self):
+        with override_settings(COVERBE_SYNC_SECRET=''):
+            for auth in ('Bearer ', 'Bearer', None):
+                with self.subTest(auth=auth):
+                    self.assertEqual(self.push(self.body(), auth=auth).status_code, 401)
+
+    def test_rejects_bad_data(self):
+        missing_article = self.body()
+        del missing_article['article']
+        bad = ['{', '[]', '"x"', missing_article,
+               self.body(verb=''), self.body(verb='  '), self.body(verb=5), self.body(verb='a' * 129),
+               self.body(asOf='soon'), self.body(asOf=None),
+               self.body(article='text'), self.body(article={'verb': 'finir'}), self.body(article={})]
+        for body in bad:
+            with self.subTest(body=body):
+                self.assertEqual(self.push(body).status_code, 400)
+        self.assertFalse(CoverbeArticle.objects.exists())
+
+    def test_get_not_allowed(self):
+        self.assertEqual(self.client.get(self.url, secure=True).status_code, 405)

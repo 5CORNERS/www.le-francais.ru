@@ -1,4 +1,8 @@
+import hmac
+import json
+
 from dal import autocomplete
+from django.conf import settings
 from django.forms import modelformset_factory
 from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseRedirect, HttpResponse, \
 	HttpResponsePermanentRedirect
@@ -10,7 +14,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from unidecode import unidecode
 
-from conjugation import forms
+from conjugation import coverbe, forms
 from conjugation.models import Verb, PollyAudio, Translation, \
 	FrTag, RuTag
 from polly.models import PollyTask
@@ -20,6 +24,23 @@ from polly.const import *
 from .table import Table, Tense
 from .utils import search_verbs, switch_keyboard_layout, \
 	search_verbs_with_forms, autocomplete_verb, get_url_from_switches
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def coverbe_push(request):
+	"""Receive one article, or its deletion, from the Coverbe Firebase functions."""
+	secret = settings.COVERBE_SYNC_SECRET
+	received = request.META.get('HTTP_AUTHORIZATION', '')
+	if not secret or not hmac.compare_digest(
+			received.encode('utf-8', 'surrogateescape'), ('Bearer ' + secret).encode('utf-8')):
+		return HttpResponse(status=401)
+	try:
+		verb, article, as_of = coverbe.parse_push(json.loads(request.body.decode('utf-8')))
+	except ValueError as e:
+		return HttpResponseBadRequest(str(e), content_type='text/plain')
+	coverbe.store_article(verb, article, as_of)
+	return HttpResponse(status=204)
 
 
 @require_http_methods(["POST"])

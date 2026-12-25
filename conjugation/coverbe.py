@@ -8,6 +8,8 @@ from django.utils.dateparse import parse_datetime
 
 from conjugation.models import CoverbeArticle
 
+VERB_MAX_LENGTH = CoverbeArticle._meta.get_field('verb').max_length
+
 
 def normalize_verb(value):
     return unicodedata.normalize('NFC', value).strip()
@@ -39,3 +41,23 @@ def store_article(verb, article, as_of):
     except IntegrityError:
         # The row exists: either it is newer, or another push just created it.
         return bool(update_older())
+
+
+def _check_article(article):
+    """Return the article's verb. Raises ValueError if the article is unusable."""
+    verb = article.get('verb') if isinstance(article, dict) else None
+    verb = normalize_verb(verb) if isinstance(verb, str) else ''
+    if not 0 < len(verb) <= VERB_MAX_LENGTH:
+        raise ValueError('article needs a verb')
+    return verb
+
+
+def parse_push(data):
+    """Validate a push and return (verb, article, as_of). Raises ValueError."""
+    if not isinstance(data, dict) or 'article' not in data:
+        raise ValueError('verb, asOf and article are required')
+    verb = _check_article(data)
+    article = data['article']
+    if article is not None and _check_article(article) != verb:
+        raise ValueError('article belongs to another verb')
+    return verb, article, parse_as_of(data.get('asOf'))
