@@ -5,9 +5,9 @@
 **Target Repositories & Hosts:**
 - Main portal (`www`): `C:\Users\anton\PycharmProjects\le-francais` (branch base: `render`, Render service `srv-cg4vrp7dvk4n2c1ivpig` / `hidden-refuge-27954.onrender.com`, Postgres `dpg-cg5l6cvdvk4pls5mu300-a`)
 - Courses portal (`courses`): `C:\Users\anton\PycharmProjects\courses-le-francais` (branch base: `master`, Render service `srv-cu2j245ds78s73dtts20` / `courses-le-francais.onrender.com`, Postgres `dpg-cu2j0mpopnds738kl5vg-a`)
-- Video server (`video`): `C:\Users\anton\PycharmProjects\myvideosite` deployed at `/root/myvideosite` on Orange Pi (`root@94.188.74.123`, SSH port `8022`) behind Caddy (`:443 -> localhost:8082`)
-- Volontaire (`volontaire`): Rocket.Chat snap (`localhost:3000`) on Orange Pi (`root@94.188.74.123:8022`) behind Caddy
-- Reverse proxy, static/PHP media & Zulip chat (`www`, `courses`, `files`, `chat`): FirstVDS (`root@80.74.25.91`, ISPmanager 6 + Nginx `1.26.3` + Apache `127.0.0.1:8080` + Docker Zulip `127.0.0.1:64080`)
+- Video server (`video`): `C:\Users\anton\PycharmProjects\myvideosite` deployed at `/root/myvideosite` on Orange Pi (`root@<orange-pi-ip>`, SSH port `8022`) behind Caddy (`:443 -> localhost:8082`)
+- Volontaire (`volontaire`): Rocket.Chat snap (`localhost:3000`) on Orange Pi (`root@<orange-pi-ip>:8022`) behind Caddy
+- Reverse proxy, static/PHP media & Zulip chat (`www`, `courses`, `files`, `chat`): FirstVDS (`root@<firstvds-ip>`, ISPmanager 6 + Nginx `1.26.3` + Apache `127.0.0.1:8080` + Docker Zulip `127.0.0.1:64080`)
 - Voting app (`voting`): Firebase Hosting (`photo-voting-930f3`)
 - DNS & Edge: Cloudflare (`le-francais.online`, zone ID `732fceb76dca6208fdace40dff7765ba`) and Gcore (`le-francais.ru`, active production DNS)
 
@@ -31,12 +31,12 @@ Stand up a complete, production-identical, dual-homed `.le-francais.online` mirr
 ```mermaid
 flowchart LR
     subgraph CF["Cloudflare DNS (le-francais.online, ECH=off, Grey Cloud)"]
-        DNS_FVDS["@, www, courses, files, chat -> A 80.74.25.91"]
-        DNS_OPI["video, volontaire -> A 94.188.74.123"]
+        DNS_FVDS["@, www, courses, files, chat -> A <firstvds-ip>"]
+        DNS_OPI["video, volontaire -> A <orange-pi-ip>"]
         DNS_FB["voting -> Firebase (photo-voting-930f3)"]
     end
 
-    subgraph FVDS["FirstVDS 80.74.25.91 (ISPmanager 6 + Nginx 1.26.3)"]
+    subgraph FVDS["FirstVDS <firstvds-ip> (ISPmanager 6 + Nginx 1.26.3)"]
         GATE["Nginx vhosts + online-gate-map.conf\n(Stage A QA -> Stage B Ad Moderation)"]
         FILES["files.le-francais.online\nDocroot: /var/www/www-root/data/www/files.le-francais.ru\nApache 127.0.0.1:8080 PHP CGI + X-Accel-Redirect"]
         ZULIP["chat.le-francais.online\nDocker Zulip 127.0.0.1:64080"]
@@ -49,7 +49,7 @@ flowchart LR
         DB2[("courses_database\n(12 Video URLs)")]
     end
 
-    subgraph OPI["Orange Pi 94.188.74.123 (Caddy :443)"]
+    subgraph OPI["Orange Pi <orange-pi-ip> (Caddy :443)"]
         VIDEO["video.le-francais.online\nmyvideosite (:8082 Nginx + Django 4.2)"]
         VOL["volontaire.le-francais.online\nRocket.Chat (:3000)"]
     end
@@ -72,25 +72,25 @@ flowchart LR
 ## 3. Infrastructure, DNS, TLS & Moderation Gate Design
 
 ### 3.1. Cloudflare Zone Configuration (`le-francais.online`)
-1. **Disable TLS ECH:** Execute `PATCH /zones/732fceb76dca6208fdace40dff7765ba/settings/ech` with `{"value": "off"}`. Verify AI bot blocking / managed `robots.txt` injection is disabled so `Google-Extended` stays allowed if any record ever uses Cloudflare proxy. *(Note: while records are `proxied: false` Grey Cloud, TLS and `robots.txt` are served directly by `80.74.25.91` and `94.188.74.123`.)*
+1. **Disable TLS ECH:** Execute `PATCH /zones/732fceb76dca6208fdace40dff7765ba/settings/ech` with `{"value": "off"}`. Verify AI bot blocking / managed `robots.txt` injection is disabled so `Google-Extended` stays allowed if any record ever uses Cloudflare proxy. *(Note: while records are `proxied: false` Grey Cloud, TLS and `robots.txt` are served directly by `<firstvds-ip>` and `<orange-pi-ip>`.)*
 2. **DNS Records (`proxied: false`, IPv4 `A` only — neither origin has global public IPv6):**
-   - `le-francais.online` → `A 80.74.25.91`
-   - `www.le-francais.online` → `A 80.74.25.91`
-   - `courses.le-francais.online` → `A 80.74.25.91`
-   - `files.le-francais.online` → `A 80.74.25.91`
-   - `chat.le-francais.online` → `A 80.74.25.91` *(already exists)*
-   - `video.le-francais.online` → `A 94.188.74.123`
-   - `volontaire.le-francais.online` → `A 94.188.74.123`
+   - `le-francais.online` → `A <firstvds-ip>`
+   - `www.le-francais.online` → `A <firstvds-ip>`
+   - `courses.le-francais.online` → `A <firstvds-ip>`
+   - `files.le-francais.online` → `A <firstvds-ip>`
+   - `chat.le-francais.online` → `A <firstvds-ip>` *(already exists)*
+   - `video.le-francais.online` → `A <orange-pi-ip>`
+   - `volontaire.le-francais.online` → `A <orange-pi-ip>`
    - `voting.le-francais.online` → Register custom domain `voting.le-francais.online` in Firebase Hosting project `photo-voting-930f3` and add the exact Firebase verification `TXT` (`hosting-site=photo-voting-930f3` / ACME challenge) + `A 199.36.158.100` (or `CNAME photo-voting-930f3.web.app` as prompted by Firebase Console). Confirmed zero `CAA` records exist on `le-francais.online`.
    - **Google Search Console verification:** Add `le-francais.online` as a Domain property in the same Google account that owns `le-francais.ru` and add its `google-site-verification=...` `TXT` record in Cloudflare DNS immediately (prerequisite for Google Cloud OAuth Consent Screen domain authorization).
 
-### 3.2. FirstVDS (`80.74.25.91`) — ISPmanager 6 & Nginx Vhosts
-All new domains on `80.74.25.91` MUST be created via `/usr/local/mgr5/sbin/mgrctl -m ispmgr` so they appear in the ISPmanager web UI with managed logs and daily Let's Encrypt renewal crons, and custom proxy/gate directives MUST live in `/etc/nginx/vhosts-resources/<domain>/*.conf` (or `/etc/nginx/conf.d/*.conf` for `http {}` maps) so GUI saves never overwrite them.
+### 3.2. FirstVDS (`<firstvds-ip>`) — ISPmanager 6 & Nginx Vhosts
+All new domains on `<firstvds-ip>` MUST be created via `/usr/local/mgr5/sbin/mgrctl -m ispmgr` so they appear in the ISPmanager web UI with managed logs and daily Let's Encrypt renewal crons, and custom proxy/gate directives MUST live in `/etc/nginx/vhosts-resources/<domain>/*.conf` (or `/etc/nginx/conf.d/*.conf` for `http {}` maps) so GUI saves never overwrite them.
 
 1. **`RENDER_CACHE` Key Hardening (`/etc/nginx/conf.d/render_cache.conf`):**
    - Add `proxy_cache_key "$scheme://$host$request_uri";` (and apply inside both `.ru` and `.online` Render proxy blocks) so cached `/static/` and `/media/` responses never collide or leak `Access-Control-Allow-Origin` headers across `.ru` and `.online`.
 2. **`le-francais.online` (with `www.le-francais.online` alias):**
-   - Register via `mgrctl -m ispmgr webdomain.edit` (`owner=www-root`, `ipaddr=80.74.25.91`, `php_mode=php_mode_nophp`, `secure=on`) + issue Let's Encrypt cert covering `le-francais.online` and `www.le-francais.online`.
+   - Register via `mgrctl -m ispmgr webdomain.edit` (`owner=www-root`, `ipaddr=<firstvds-ip>`, `php_mode=php_mode_nophp`, `secure=on`) + issue Let's Encrypt cert covering `le-francais.online` and `www.le-francais.online`.
    - Redirect HTTP `:80` → `https://$host$request_uri` (`301`) and apex `https://le-francais.online` → `https://www.le-francais.online$request_uri` (`301`).
    - Proxy `www.le-francais.online` to `https://hidden-refuge-27954.onrender.com/` with `Host hidden-refuge-27954.onrender.com`, `proxy_ssl_server_name on`, `proxy_ssl_name hidden-refuge-27954.onrender.com`, `X-Real-IP $remote_addr`, `X-Forwarded-Host $host`, `X-Forwarded-For $proxy_add_x_forwarded_for`, `X-Forwarded-Proto $scheme`, `RENDER_CACHE` (`$skip_cache = 1` except `^/(static|media)/`), `proxy_cache_key "$scheme://$host$request_uri"`, and `128k/256k` proxy buffers.
 3. **`courses.le-francais.online`:**
@@ -126,7 +126,7 @@ Zero `<meta name="robots" content="noindex">` tags are added to `le-francais` te
   - Real human browsers (required for live RSYa human moderators and AdSense Chromium checks) and ad crawlers (`Mediapartners-Google`, `Google-Display-Ads-Bot`, `AdsBot-Google`, `Google-adstxt`, `YandexPartner`, `YandexDirect`, `YandexMetrika`) receive `$online_auth_realm = "off"` (`200 OK`).
   - Web-search indexers (`Googlebot`, `Google-InspectionTool`, `GoogleOther`, `bingbot`, `YandexBot`, `YandexImages`, `DuckDuckBot`, `Applebot`, `PetalBot`, `Baiduspider`) receive `$online_auth_realm = "Restricted QA"` (`401 Unauthorized`), preventing duplicate search indexing on `.online` prior to Day X without emitting a cacheable `noindex` tag.
 
-### 3.4. Orange Pi (`94.188.74.123:8022`) — Caddy, `myvideosite` & `volontaire`
+### 3.4. Orange Pi (`<orange-pi-ip>:8022`) — Caddy, `myvideosite` & `volontaire`
 1. **Caddy (`/etc/caddy/Caddyfile`):** Append `video.le-francais.online { reverse_proxy localhost:8082 }` and `volontaire.le-francais.online { reverse_proxy localhost:3000 }` alongside the existing `.ru` blocks and reload `caddy.service` so Let's Encrypt certificates auto-provision. *(Keep Rocket.Chat snap `siteurl=https://volontaire.le-francais.ru` unchanged until Day X.)*
 2. **`myvideosite` (`C:\Users\anton\PycharmProjects\myvideosite` & `/root/myvideosite`):**
    - `myvideosite/settings.py`: Append `'.le-francais.online'` to `ALLOWED_HOSTS` (no scheme) and `'https://*.le-francais.online'`, `'https://le-francais.online'` to `CSRF_TRUSTED_ORIGINS` (with scheme, Django 4.2 requirement).
@@ -209,7 +209,7 @@ Create a dedicated, Python-version-appropriate domain module in each repository:
 
 ### 5.1. Safety & Rollback Guarantees
 - **Zero `.ru` regression:** All middleware cookie/body rewrites and AdFinity/URL switches are no-ops unless `request.get_host()` ends with `le-francais.online`.
-- **Zero DB schema/data mutations:** Neither `le-francais-database` nor `courses_database` has rows altered in Phase 1. Rolling back `.online` at any point only requires flipping `$online_gate_stage` back to `"qa"` on `80.74.25.91` or reverting the Render deploy.
+- **Zero DB schema/data mutations:** Neither `le-francais-database` nor `courses_database` has rows altered in Phase 1. Rolling back `.online` at any point only requires flipping `$online_gate_stage` back to `"qa"` on `<firstvds-ip>` or reverting the Render deploy.
 
 ### 5.2. Automated & Live Verification Matrix
 1. **Automated Unit/Integration Tests:**

@@ -37,7 +37,7 @@
 - **Python / Framework Floors:**
   - `le-francais`: Python **3.7.16** strict compatibility (no `:=`, no `match/case`, no positional-only `/`), Django **1.11.29**, Wagtail **2.1**. Production builds via Docker (`Dockerfile`, Heroku-based builder) on Render (`srv-cg4vrp7dvk4n2c1ivpig`, branch `render`). Local Windows tests run via Micromamba (`tools\bin\micromamba.exe run -p tools\env python ...`).
   - `courses-le-francais`: Python **3.12+**, Django **5.x**, Wagtail **6.x** on Render (`srv-cu2j245ds78s73dtts20`, branch `master`).
-  - `le-francais-eu`: Static HTML/JS deployed via SFTP/SSH to Hestia (`158.101.170.105`, `/home/le-francais/web/le-francais.eu/public_html`). Never edit `.css` or `.min.js` directly; save modified HTML files with CRLF line endings.
+  - `le-francais-eu`: Static HTML/JS deployed via SFTP/SSH to Hestia (`<hestia-ip>`, `/home/le-francais/web/le-francais.eu/public_html`). Never edit `.css` or `.min.js` directly; save modified HTML files with CRLF line endings.
 - **Database Integrity:** Never insert a second `wagtailcore_site` row in Wagtail 2.1 (breaks relative RichText links); update the single existing `is_default_site = TRUE` row in place. Never run `manage.py migrate` on clean local DB in `le-francais`.
 - **Single-Hop `301` Rule:** Every HTTP/HTTPS bare/www `.ru` entry point must resolve to its final `.online` HTTPS URL in `num_redirects = 1`.
 - **Linux Config Uploads:** Write Nginx/Caddy configs locally with UTF-8 (no BOM) and LF (`\n`) line endings and upload via `scp`; never place `.conf` backups inside `/etc/nginx/conf.d/` or `/etc/nginx/vhosts-resources/<domain>/` (store all backups in `/root/dayX-backup/`).
@@ -76,7 +76,7 @@
   - Flip `_ACTIVE_TLD` default in `courses_le_francais\domains.py` to `'online'`.
   - Flip `ALLOWED_HOSTS[0]` to `'courses.le-francais.online'` (keeping `'courses.le-francais.ru'` at index 1 so exempted `.ru` T-Bank webhooks for 14-day in-flight payments still pass `ALLOWED_HOSTS`), flip `LE_FRANCAIS_URL` and `WAGTAILADMIN_BASE_URL` defaults to `.online`, and update Render env vars `LE_FRANCAIS_BASE_URL` and `LICENSE_SERVER_URL`.
 - **`le-francais-eu`:**
-  - Update `index.html`, `payments\index.html`, and `payments\support\index.html` canonical, `files.le-francais.online` asset paths, and `www.le-francais.online` links; sync to Hestia `158.101.170.105`.
+  - Update `index.html`, `payments\index.html`, and `payments\support\index.html` canonical, `files.le-francais.online` asset paths, and `www.le-francais.online` links; sync to Hestia `<hestia-ip>`.
 
 ### 3.3 Atomic Cutover Order (Edge, Caddy & PostgreSQL)
 1. Deploy and smoke-verify `le-francais`, `courses-le-francais`, and `le-francais-eu` **before** touching `.ru` `301`s.

@@ -26,8 +26,8 @@ Live read-only inspection of `le-francais-database` (`dpg-cg5l6cvdvk4pls5mu300-a
 1. **Headless cloud scrapers spoofing standard desktop Chrome/Safari User-Agents without returning cookies (>1.2M rows / >40%):** e.g. `57.141.20.*`, `35.209.111.13` (49k), `35.208.77.240` (23k). A User-Agent bot denylist alone cannot stop these.
 2. **Named search, SEO, AI, and link-preview crawlers (~1M+ rows):** `SemrushBot` (162k), `AhrefsBot` (146k), `YandexBot` (155k), `GPTBot` (93k), `MJ12bot` (48k), `bingbot` (42k), `VKRobotRB` (28k), `ElevenlabsCrawler` (15k), `LinkupBot` (14k), `Baiduspider` (13k), `Go-http-client` (1.8k).
 3. **Internal stateless server-to-server calls (~62k+ rows):**
-   - Audio file server `80.74.25.91` (empty `User-Agent`, 34k rows) calling `listen_request` (`home/views.py:149`) via `listen_v2.php`.
-   - Courses backend `94.188.74.123` (`python-requests/2.28.2`, 28k rows) calling `/api/auth/*` (`custom_user/api_views.py`) and dictionary endpoints.
+   - Audio file server `<firstvds-ip>` (empty `User-Agent`, 34k rows) calling `listen_request` (`home/views.py:149`) via `listen_v2.php`.
+   - Courses backend `<orange-pi-ip>` (`python-requests/2.28.2`, 28k rows) calling `/api/auth/*` (`custom_user/api_views.py`) and dictionary endpoints.
 4. **UptimeRobot (~17.7k rows):** Cookie-less 5-minute homepage checks.
 
 ### 1.2 Root Causes

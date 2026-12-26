@@ -9,8 +9,8 @@
 **Tech Stack:**
 - `le-francais`: Django 1.11.29 / Wagtail 2.1 / Python 3.7.16 (production builds via Docker `Dockerfile` with Heroku-based builder on Render `srv-cg4vrp7dvk4n2c1ivpig`, branch `render`; local Windows development/tests run via Micromamba `tools\bin\micromamba.exe run -p tools\env python`).
 - `courses-le-francais`: Django 5.x / Wagtail 6.x / Python 3.12+ on Render (`srv-cu2j245ds78s73dtts20`, branch `master`).
-- `le-francais-eu`: Static HTML/JS on Oracle Cloud Hestia (`158.101.170.105`, `/home/le-francais/web/le-francais.eu/public_html`).
-- Edge & Media: FirstVDS (`root@80.74.25.91`, ISPmanager 6 + Nginx 1.26.3), Orange Pi (`root@94.188.74.123:8022`, Caddy + Docker `myvideosite` + Rocket.Chat).
+- `le-francais-eu`: Static HTML/JS on Oracle Cloud Hestia (`<hestia-ip>`, `/home/le-francais/web/le-francais.eu/public_html`).
+- Edge & Media: FirstVDS (`root@<firstvds-ip>`, ISPmanager 6 + Nginx 1.26.3), Orange Pi (`root@<orange-pi-ip>:8022`, Caddy + Docker `myvideosite` + Rocket.Chat).
 
 **Spec:** `C:\Users\anton\PycharmProjects\le-francais\docs\superpowers\specs\2026-12-07-day-x-seo-cutover-design.md`
 
@@ -716,13 +716,13 @@ git commit -m "feat: fix flashcard .ru fallbacks and promote courses.le-francais
 
 ---
 
-### Task 4: `le-francais-eu` Cross-Domain Canonical & Link Update + Hestia (`158.101.170.105`) Sync
+### Task 4: `le-francais-eu` Cross-Domain Canonical & Link Update + Hestia (`<hestia-ip>`) Sync
 
 **Files:**
 - Modify: `C:\Users\anton\WebstormProjects\le-francais-eu\index.html`
 - Modify: `C:\Users\anton\WebstormProjects\le-francais-eu\payments\index.html`
 - Modify: `C:\Users\anton\WebstormProjects\le-francais-eu\payments\support\index.html`
-- Remote Target: `158.101.170.105:/home/le-francais/web/le-francais.eu/public_html/`
+- Remote Target: `<hestia-ip>:/home/le-francais/web/le-francais.eu/public_html/`
 
 **Interfaces:**
 - Consumes: Live `https://www.le-francais.online` and `https://files.le-francais.online` from Phase 1.
@@ -748,16 +748,16 @@ Select-String -Path 'C:\Users\anton\WebstormProjects\le-francais-eu\index.html',
 ```
 Expected: No matches.
 
-- [ ] **Step 3: Back up remote files on Hestia (`158.101.170.105`) and upload the 3 HTML files**
+- [ ] **Step 3: Back up remote files on Hestia (`<hestia-ip>`) and upload the 3 HTML files**
 
 Run in PowerShell (confirming SSH username/agent from WebStorm `.idea\webServers.xml` if not `le-francais`):
 ```powershell
-ssh -o BatchMode=yes le-francais@158.101.170.105 "mkdir -p ~/dayX-backup/payments/support && cp -a /home/le-francais/web/le-francais.eu/public_html/index.html ~/dayX-backup/ && cp -a /home/le-francais/web/le-francais.eu/public_html/payments/index.html ~/dayX-backup/payments/ && cp -a /home/le-francais/web/le-francais.eu/public_html/payments/support/index.html ~/dayX-backup/payments/support/"
+ssh -o BatchMode=yes le-francais@<hestia-ip> "mkdir -p ~/dayX-backup/payments/support && cp -a /home/le-francais/web/le-francais.eu/public_html/index.html ~/dayX-backup/ && cp -a /home/le-francais/web/le-francais.eu/public_html/payments/index.html ~/dayX-backup/payments/ && cp -a /home/le-francais/web/le-francais.eu/public_html/payments/support/index.html ~/dayX-backup/payments/support/"
 if ($LASTEXITCODE -ne 0) { throw "Hestia backup failed" }
 
-scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\index.html" le-francais@158.101.170.105:/home/le-francais/web/le-francais.eu/public_html/index.html
-scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\payments\index.html" le-francais@158.101.170.105:/home/le-francais/web/le-francais.eu/public_html/payments/index.html
-scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\payments\support\index.html" le-francais@158.101.170.105:/home/le-francais/web/le-francais.eu/public_html/payments/support/index.html
+scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\index.html" le-francais@<hestia-ip>:/home/le-francais/web/le-francais.eu/public_html/index.html
+scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\payments\index.html" le-francais@<hestia-ip>:/home/le-francais/web/le-francais.eu/public_html/payments/index.html
+scp -o BatchMode=yes "C:\Users\anton\WebstormProjects\le-francais-eu\payments\support\index.html" le-francais@<hestia-ip>:/home/le-francais/web/le-francais.eu/public_html/payments/support/index.html
 ```
 
 - [ ] **Step 4: Verify live `https://www.le-francais.eu/` canonical**
@@ -818,30 +818,30 @@ Expected:
 ### Task 6: Open `.online` Gate, Clean Subdomain Headers (`files` & Orange Pi Caddy), and Flip Production `django_site` / `wagtailcore_site` Rows
 
 **Files / Systems:**
-- FirstVDS (`root@80.74.25.91`): `/etc/nginx/conf.d/online-gate-map.conf`, `/etc/nginx/vhosts/www-root/le-francais.online.conf`, `/etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf`
-- Orange Pi (`root@94.188.74.123:8022`): `/etc/caddy/Caddyfile`
+- FirstVDS (`root@<firstvds-ip>`): `/etc/nginx/conf.d/online-gate-map.conf`, `/etc/nginx/vhosts/www-root/le-francais.online.conf`, `/etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf`
+- Orange Pi (`root@<orange-pi-ip>:8022`): `/etc/caddy/Caddyfile`
 - Production PostgreSQL (`le-francais` DB & `courses` DB via Render MCP `query_render_postgres` or `psql` with `DATABASE_URL`)
 
 **Interfaces:**
 - Consumes: Live Task 5 Render deploys.
 - Produces: Open `200 OK` access on `*.le-francais.online` for all crawlers (including Smartphone `Googlebot`), single-hop `http://le-francais.online` -> `https://www.le-francais.online`, unblocked `files.le-francais.online` PDFs (temporary `X-Robots-Tag` removed), `noindex` on `video.le-francais.*`, permanent `301` on `volontaire.le-francais.ru`, and PostgreSQL `django_site`/`wagtailcore_site` pointing to `.online`.
 
-- [ ] **Step 1: Take full pre-cutover backups on FirstVDS (`80.74.25.91`) and Orange Pi (`94.188.74.123:8022`)**
+- [ ] **Step 1: Take full pre-cutover backups on FirstVDS (`<firstvds-ip>`) and Orange Pi (`<orange-pi-ip>:8022`)**
 
 Run in PowerShell:
 ```powershell
-ssh -o BatchMode=yes root@80.74.25.91 "mkdir -p /root/dayX-backup && cp -a /etc/nginx/conf.d/online-gate-map.conf /etc/nginx/vhosts/www-root/le-francais.online.conf /etc/nginx/vhosts/www-root/le-francais.ru.conf /etc/nginx/vhosts/www-root/courses.le-francais.ru.conf /etc/nginx/vhosts/www-root/files.le-francais.ru.conf /etc/nginx/vhosts/www-root/chat.le-francais.ru.conf /etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf /root/dayX-backup/ && ls -la /root/dayX-backup/"
+ssh -o BatchMode=yes root@<firstvds-ip> "mkdir -p /root/dayX-backup && cp -a /etc/nginx/conf.d/online-gate-map.conf /etc/nginx/vhosts/www-root/le-francais.online.conf /etc/nginx/vhosts/www-root/le-francais.ru.conf /etc/nginx/vhosts/www-root/courses.le-francais.ru.conf /etc/nginx/vhosts/www-root/files.le-francais.ru.conf /etc/nginx/vhosts/www-root/chat.le-francais.ru.conf /etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf /root/dayX-backup/ && ls -la /root/dayX-backup/"
 if ($LASTEXITCODE -ne 0) { throw "FirstVDS backup failed" }
 
-ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@94.188.74.123 "cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.dayX && ls -la /etc/caddy/Caddyfile.bak.dayX"
+ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@<orange-pi-ip> "cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.dayX && ls -la /etc/caddy/Caddyfile.bak.dayX"
 if ($LASTEXITCODE -ne 0) { throw "Orange Pi backup failed" }
 ```
 
 - [ ] **Step 2: Flip `online-gate-map.conf` to `"open"`, remove temporary `X-Robots-Tag` on `files.le-francais.online`, and make `http://le-francais.online` 1-hop `301`**
 
-1. Inspect `/etc/nginx/vhosts/www-root/le-francais.online.conf` `:80` block on `80.74.25.91`:
+1. Inspect `/etc/nginx/vhosts/www-root/le-francais.online.conf` `:80` block on `<firstvds-ip>`:
 ```powershell
-ssh -o BatchMode=yes root@80.74.25.91 "head -n 35 /etc/nginx/vhosts/www-root/le-francais.online.conf"
+ssh -o BatchMode=yes root@<firstvds-ip> "head -n 35 /etc/nginx/vhosts/www-root/le-francais.online.conf"
 ```
 2. Write local LF-encoded scratch files in `C:\Users\anton\.gemini\antigravity-cli\brain\2461648e-d456-4a1a-adc6-a8ac2d16c0ad\scratch\`:
    - `online-gate-map.conf`: change `default "moderation";` to `default "open";` inside `map $host $online_gate_stage` (preserving all other maps).
@@ -873,7 +873,7 @@ video.le-francais.online {
 ```
 Upload via LF-encoded temp file + `scp -P 8022 -i "$env:USERPROFILE\.ssh\id_ed25519"` and reload Caddy:
 ```powershell
-ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@94.188.74.123 "caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@<orange-pi-ip> "caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
 ```
 Expected: `Valid configuration` and exit code `0`.
 
@@ -933,7 +933,7 @@ Expected: All 5 return `200`, and `/forum/feeds/topics/` contains `www.le-franca
 ### Task 7: Enable Single-Hop `1:1` `301` Redirects Across `.ru` Vhosts with Webhook & ACME Exemptions
 
 **Files / Systems:**
-- FirstVDS (`root@80.74.25.91`):
+- FirstVDS (`root@<firstvds-ip>`):
   - `/etc/nginx/vhosts/www-root/le-francais.ru.conf`
   - `/etc/nginx/vhosts/www-root/courses.le-francais.ru.conf`
   - `/etc/nginx/vhosts/www-root/files.le-francais.ru.conf`
@@ -962,7 +962,7 @@ server {
 	location / {
 		return 301 https://www.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:80;
+	listen <firstvds-ip>:80;
 }
 
 server {
@@ -1084,7 +1084,7 @@ server {
 	location / {
 		return 301 https://www.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:443 ssl;
+	listen <firstvds-ip>:443 ssl;
 }
 ```
 
@@ -1106,7 +1106,7 @@ server {
 	location / {
 		return 301 https://courses.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:80;
+	listen <firstvds-ip>:80;
 }
 
 server {
@@ -1169,7 +1169,7 @@ server {
 	location / {
 		return 301 https://courses.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:443 ssl;
+	listen <firstvds-ip>:443 ssl;
 }
 ```
 
@@ -1193,7 +1193,7 @@ server {
 	location / {
 		return 301 https://files.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:80;
+	listen <firstvds-ip>:80;
 }
 
 server {
@@ -1220,7 +1220,7 @@ server {
 	location / {
 		return 301 https://files.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:443 ssl;
+	listen <firstvds-ip>:443 ssl;
 }
 ```
 
@@ -1235,7 +1235,7 @@ server {
 	location / {
 		return 301 https://chat.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:80;
+	listen <firstvds-ip>:80;
 }
 
 server {
@@ -1257,14 +1257,14 @@ server {
 	location / {
 		return 301 https://chat.le-francais.online$request_uri;
 	}
-	listen 80.74.25.91:443 ssl;
+	listen <firstvds-ip>:443 ssl;
 }
 ```
 
-- [ ] **Step 4: Validate and reload Nginx on `80.74.25.91` (and remove local scratch files)**
+- [ ] **Step 4: Validate and reload Nginx on `<firstvds-ip>` (and remove local scratch files)**
 
 ```powershell
-ssh -o BatchMode=yes root@80.74.25.91 "chmod 644 /etc/nginx/vhosts/www-root/*.ru.conf && nginx -t && systemctl reload nginx"
+ssh -o BatchMode=yes root@<firstvds-ip> "chmod 644 /etc/nginx/vhosts/www-root/*.ru.conf && nginx -t && systemctl reload nginx"
 ```
 Expected: `nginx: configuration file /etc/nginx/nginx.conf test is successful` and exit code `0`.
 
@@ -1333,9 +1333,9 @@ Write-Output "--- www.le-francais.eu canonical ---"
 
 ```powershell
 # 1. Restore FirstVDS Nginx configs & reload:
-ssh -o BatchMode=yes root@80.74.25.91 "cp -a /root/dayX-backup/online-gate-map.conf /etc/nginx/conf.d/online-gate-map.conf && cp -a /root/dayX-backup/cors-and-internal.conf /etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf && cp -a /root/dayX-backup/le-francais.online.conf /root/dayX-backup/le-francais.ru.conf /root/dayX-backup/courses.le-francais.ru.conf /root/dayX-backup/files.le-francais.ru.conf /root/dayX-backup/chat.le-francais.ru.conf /etc/nginx/vhosts/www-root/ && nginx -t && systemctl reload nginx"
+ssh -o BatchMode=yes root@<firstvds-ip> "cp -a /root/dayX-backup/online-gate-map.conf /etc/nginx/conf.d/online-gate-map.conf && cp -a /root/dayX-backup/cors-and-internal.conf /etc/nginx/vhosts-resources/files.le-francais.online/cors-and-internal.conf && cp -a /root/dayX-backup/le-francais.online.conf /root/dayX-backup/le-francais.ru.conf /root/dayX-backup/courses.le-francais.ru.conf /root/dayX-backup/files.le-francais.ru.conf /root/dayX-backup/chat.le-francais.ru.conf /etc/nginx/vhosts/www-root/ && nginx -t && systemctl reload nginx"
 # 2. Restore Orange Pi Caddyfile & reload:
-ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@94.188.74.123 "cp -a /etc/caddy/Caddyfile.bak.dayX /etc/caddy/Caddyfile && caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+ssh -o BatchMode=yes -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@<orange-pi-ip> "cp -a /etc/caddy/Caddyfile.bak.dayX /etc/caddy/Caddyfile && caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
 # 3. Revert single-row django_site & wagtailcore_site in PostgreSQL back to www.le-francais.ru / courses.le-francais.ru.
 ```
 
