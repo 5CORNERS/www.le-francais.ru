@@ -204,6 +204,13 @@ tools\bin\micromamba.exe run -p tools\env python forum_editor_src/scripts/parity
    * **Keep the card current:** update the `**Статус:**` line and what is done and left, tick checklist items, and link the PR. Only write what has actually been done and checked.
    * Write cards in Russian, like the rest of the board. Never put secrets, passwords or tokens in them.
 
+10. **Verb Trainer:**
+   * The source is a separate private project, `verbs-trainer` (Vue 3, TypeScript). `le_francais_dictionary/static/verbs_trainer/` holds only its built files. Never edit them by hand.
+   * To update them, run `npm test` and `npm run export -- <path to this repository>` in `verbs-trainer`, then commit the copied files here.
+   * `dictionary/verbs_trainer.html` starts it in the lesson tab, in «Карточки с глаголами» and on the embed page.
+   * It pauses when an `<audio>` or `<video>` in the page starts, but cannot notice `new Audio()`. Code that plays one on a lesson page must first send `verbs-trainer:pause` on `document`, as `voice()` in `home/static/js/le_francais.js` does.
+   * Rollback to the old trainer: env `VERBS_TRAINER_LEGACY=True`.
+
 ---
 
 ## 6. Task Execution & Superpowers Directives

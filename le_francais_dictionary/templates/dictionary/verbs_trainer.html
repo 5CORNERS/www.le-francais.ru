@@ -1,0 +1,16 @@
+{% load static %}
+{# The app is the separate project verbs-trainer; static/verbs_trainer/ holds its built files #}
+<link rel="stylesheet" href="{% static 'verbs_trainer/verbs-trainer.css' %}">
+<div class="col-12">
+    <div class="verbs-trainer"
+         data-packet-id="{{ packet_id|default_if_none:'' }}"
+         data-lesson-number="{{ lesson_number|default_if_none:'' }}"
+         data-allow-more="{% if hide_load_more %}false{% else %}true{% endif %}"
+         data-show-negative="{{ default_show_negative }}"
+         data-translate-infinitives="{{ default_translate_infinitives }}"
+         data-my-verbs-url="{% url 'dictionary:my_verbs' %}"
+         data-tense-sounds='{"0": "{% static 'dictionary/media/indicatif_present.mp3' %}", "1": "{% static 'dictionary/media/passe_compose.mp3' %}", "2": "{% static 'dictionary/media/impératif_présent.mp3' %}", "3": "{% static 'dictionary/media/imparfait.mp3' %}", "4": "{% static 'dictionary/media/futur_simple.mp3' %}"}'>
+        {% if trainer_data %}<script type="application/json" class="verbs-trainer-data">{{ trainer_data }}</script>{% endif %}
+    </div>
+</div>
+<script src="{% static 'verbs_trainer/verbs-trainer.js' %}"></script>

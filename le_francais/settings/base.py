@@ -203,6 +203,7 @@ TEMPLATES = [
                 'le_francais.context_processors.gpt_disabled',
                 'le_francais.context_processors.courses_base_url',
                 'le_francais.context_processors.forum_editor_legacy',
+                'le_francais.context_processors.verbs_trainer_legacy',
             ],
             'libraries': {
                 'conjugation_tags': 'conjugation.templatetags.conjugation_tags',
@@ -225,6 +226,9 @@ SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT") == "True"
 
 # TipTap forum editor is the default; set FORUM_EDITOR_LEGACY=True to roll back to the legacy jQuery editor
 FORUM_EDITOR_LEGACY = os.environ.get("FORUM_EDITOR_LEGACY", "False").strip().lower() in ("true", "1", "yes")
+
+# The new verb trainer (static/verbs_trainer/) is the default; set VERBS_TRAINER_LEGACY=True to roll back to the old one
+VERBS_TRAINER_LEGACY = os.environ.get("VERBS_TRAINER_LEGACY", "False").strip().lower() in ("true", "1", "yes")
 
 # Verb pages show our stored copy of the Coverbe articles; while off, browsers request them from Coverbe
 COVERBE_LOCAL_ARTICLES = os.environ.get("COVERBE_LOCAL_ARTICLES", "False").strip().lower() in ("true", "1", "yes")

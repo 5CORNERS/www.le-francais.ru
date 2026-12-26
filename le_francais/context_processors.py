@@ -35,3 +35,8 @@ def forum_editor_legacy(request):
     return {
         'forum_editor_legacy': settings.FORUM_EDITOR_LEGACY or request.GET.get('editor') == 'legacy'
     }
+
+def verbs_trainer_legacy(request):
+    return {
+        'verbs_trainer_legacy': settings.VERBS_TRAINER_LEGACY
+    }

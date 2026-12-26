@@ -3,9 +3,11 @@
 {% block adsense %}{% endblock %}
 {% block adfinity %}{% endblock %}
 {% block extra_head %}
+    {% if verbs_trainer_legacy %}
     <script>
         const verbs_data=JSON.parse(`{{ data|safe }}`)
     </script>
+    {% endif %}
 {% endblock %}
 {% block content %}
     <div class="container">

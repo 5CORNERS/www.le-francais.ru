@@ -16,6 +16,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -866,7 +867,8 @@ def open_verbs_iframe(request, packet_id):
 
 def start_app_verbs(request):
     query = VerbPacketRelation.objects.filter(
-        pk__in=map(int, request.GET.getlist('v')))
+        pk__in=map(int, request.GET.getlist('v'))
+    ).order_by('packet__lesson__lesson_number', 'order', 'pk')
     data = {
         "user": {},
         "verbs": verb_to_packet_relations_to_dict(query),
@@ -877,7 +879,10 @@ def start_app_verbs(request):
         template_name = 'dictionary/verbs_app_iframe.html'
     else:
         template_name = 'dictionary/verbs_app_standalone.html'
-    return render(request, template_name, {'data': json.dumps(data)})
+    data = json.dumps(data)
+    # Must not end the script element it is placed in
+    trainer_data = data.replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    return render(request, template_name, {'data': data, 'trainer_data': mark_safe(trainer_data)})
 
 
 @csrf_exempt
