@@ -39,11 +39,11 @@
 - Consumes: `home.utils.is_gpt_disabled(request) -> bool`
 - Produces: `LineItem.only_when_google_disabled: bool`; migration function `mark_network_line_items(apps, schema_editor)`
 
-- [ ] **Step 1: Write failing tests** for `get_creative_dict`: a flagged campaign is empty for `FR`, served for `RU`, served for `FR` with `GPT_DISABLED=1`, served for `FR` with `test_gpt_disabled=1`; an in-house campaign is served for `FR`. For the migration: AdFinity-only and Yandex-only campaigns are marked, in-house, mixed and empty ones are not.
-- [ ] **Step 2: Run them.** Expected: FAIL, unknown field.
-- [ ] **Step 3: Implement** the field, admin entry, migration and filter.
-- [ ] **Step 4: Run** `ads`. Expected: PASS. `makemigrations ads --check --dry-run` shows no new changes from this field.
-- [ ] **Step 5: Commit.**
+- [x] **Step 1: Write failing tests** for `get_creative_dict`: a flagged campaign is empty for `FR`, served for `RU`, served for `FR` with `GPT_DISABLED=1`, served for `FR` with `test_gpt_disabled=1`; an in-house campaign is served for `FR`. For the migration: AdFinity-only and Yandex-only campaigns are marked, in-house, mixed and empty ones are not.
+- [x] **Step 2: Run them.** Expected: FAIL, unknown field.
+- [x] **Step 3: Implement** the field, admin entry, migration and filter.
+- [x] **Step 4: Run** `ads`. Expected: PASS. `makemigrations ads --check --dry-run` shows no new changes from this field.
+- [x] **Step 5: Commit.**
 
 ### Task 2: Google fallback in the two places
 
@@ -56,9 +56,9 @@
 **Interfaces:**
 - Produces: `include_ad(..., google_unit=None, google_sizes=None)`, rendered as `data-google-unit` and `data-google-sizes`; `conjugation_advertisement_body(context, code, google_unit=None, google_sizes=None)` and `page_advert_body(context, placement, page_type, google_unit=None, google_sizes=None)`, where a given `google_unit` means "in-house first"; JS `showGoogleFallback($div)`.
 
-- [ ] **Step 1: Write failing tests:** both tags render our container with the Google attributes for `FR`, without them for `RU`; the verb page tag leaves them out for a paying user and keeps them for a logged-in user who has not paid; calls without `google_unit` still render the Google body for `FR`; the page templates no longer define the three slots in the head; `random.min.js` contains `showGoogleFallback`.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Rebuild `random.min.js` with esbuild, whitespace and syntax only, so global function names stay.
-- [ ] **Step 4: Run** `ads`, `conjugation` and `home.tests`. Expected: PASS.
-- [ ] **Step 5: Check in a browser** on the local site: in-house ad shown, no Google request; ad server empty or failing, Google slot requested once; phone width, neither requested.
-- [ ] **Step 6: Commit.**
+- [x] **Step 1: Write failing tests:** both tags render our container with the Google attributes for `FR`, without them for `RU`; the verb page tag leaves them out for a paying user and keeps them for a logged-in user who has not paid; calls without `google_unit` still render the Google body for `FR`; the page templates no longer define the three slots in the head; `random.min.js` contains `showGoogleFallback`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Rebuild `random.min.js` with esbuild, whitespace and syntax only, so global function names stay.
+- [x] **Step 4: Run** `ads`, `conjugation` and `home.tests`. Expected: PASS.
+- [x] **Step 5: Check in a browser** on the local site: in-house ad shown, no Google request; ad server empty or failing, Google slot requested once; phone width, neither requested.
+- [x] **Step 6: Commit.**

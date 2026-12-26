@@ -71,6 +71,7 @@ class LineItemAdmin(admin.ModelAdmin):
         'targeting_countries',
         'targeting_cities',
         'targeting_invert',
+        'only_when_google_disabled',
     ]
 
     def get_queryset(self, request):
