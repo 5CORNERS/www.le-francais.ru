@@ -5,9 +5,9 @@
 **Target Repositories & Hosts:**
 - Main portal (`www`): `C:\Users\anton\PycharmProjects\le-francais` (branch base: `render`, Render service `srv-cg4vrp7dvk4n2c1ivpig` / `hidden-refuge-27954.onrender.com`, Postgres `dpg-cg5l6cvdvk4pls5mu300-a`)
 - Courses portal (`courses`): `C:\Users\anton\PycharmProjects\courses-le-francais` (branch base: `master`, Render service `srv-cu2j245ds78s73dtts20` / `courses-le-francais.onrender.com`, Postgres `dpg-cu2j0mpopnds738kl5vg-a`)
-- Video server (`video`): `C:\Users\anton\PycharmProjects\myvideosite` deployed at `/root/myvideosite` on Orange Pi (`root@<orange-pi-ip>`, SSH port `8022`) behind Caddy (`:443 -> localhost:8082`)
-- Volontaire (`volontaire`): Rocket.Chat snap (`localhost:3000`) on Orange Pi (`root@<orange-pi-ip>:8022`) behind Caddy
-- Reverse proxy, static/PHP media & Zulip chat (`www`, `courses`, `files`, `chat`): FirstVDS (`root@<firstvds-ip>`, ISPmanager 6 + Nginx `1.26.3` + Apache `127.0.0.1:8080` + Docker Zulip `127.0.0.1:64080`)
+- Video server (`video`): `C:\Users\anton\PycharmProjects\myvideosite` deployed at `/root/myvideosite` on Orange Pi (`<ssh-user>@<orange-pi-ip>`, SSH port `<ssh-port>`) behind Caddy (`:443 -> localhost:8082`)
+- Volontaire (`volontaire`): Rocket.Chat snap (`localhost:3000`) on Orange Pi (`<ssh-user>@<orange-pi-ip>:<ssh-port>`) behind Caddy
+- Reverse proxy, static/PHP media & Zulip chat (`www`, `courses`, `files`, `chat`): FirstVDS (`<ssh-user>@<firstvds-ip>`, ISPmanager 6 + Nginx `1.26.3` + Apache `127.0.0.1:8080` + Docker Zulip `127.0.0.1:64080`)
 - Voting app (`voting`): Firebase Hosting (`photo-voting-930f3`)
 - DNS & Edge: Cloudflare (`le-francais.online`, zone ID `732fceb76dca6208fdace40dff7765ba`) and Gcore (`le-francais.ru`, active production DNS)
 
@@ -126,7 +126,7 @@ Zero `<meta name="robots" content="noindex">` tags are added to `le-francais` te
   - Real human browsers (required for live RSYa human moderators and AdSense Chromium checks) and ad crawlers (`Mediapartners-Google`, `Google-Display-Ads-Bot`, `AdsBot-Google`, `Google-adstxt`, `YandexPartner`, `YandexDirect`, `YandexMetrika`) receive `$online_auth_realm = "off"` (`200 OK`).
   - Web-search indexers (`Googlebot`, `Google-InspectionTool`, `GoogleOther`, `bingbot`, `YandexBot`, `YandexImages`, `DuckDuckBot`, `Applebot`, `PetalBot`, `Baiduspider`) receive `$online_auth_realm = "Restricted QA"` (`401 Unauthorized`), preventing duplicate search indexing on `.online` prior to Day X without emitting a cacheable `noindex` tag.
 
-### 3.4. Orange Pi (`<orange-pi-ip>:8022`) — Caddy, `myvideosite` & `volontaire`
+### 3.4. Orange Pi (`<orange-pi-ip>:<ssh-port>`) — Caddy, `myvideosite` & `volontaire`
 1. **Caddy (`/etc/caddy/Caddyfile`):** Append `video.le-francais.online { reverse_proxy localhost:8082 }` and `volontaire.le-francais.online { reverse_proxy localhost:3000 }` alongside the existing `.ru` blocks and reload `caddy.service` so Let's Encrypt certificates auto-provision. *(Keep Rocket.Chat snap `siteurl=https://volontaire.le-francais.ru` unchanged until Day X.)*
 2. **`myvideosite` (`C:\Users\anton\PycharmProjects\myvideosite` & `/root/myvideosite`):**
    - `myvideosite/settings.py`: Append `'.le-francais.online'` to `ALLOWED_HOSTS` (no scheme) and `'https://*.le-francais.online'`, `'https://le-francais.online'` to `CSRF_TRUSTED_ORIGINS` (with scheme, Django 4.2 requirement).

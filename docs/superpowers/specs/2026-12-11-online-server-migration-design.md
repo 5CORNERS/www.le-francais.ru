@@ -195,7 +195,7 @@ flowchart LR
 ### 3.4 `chat.le-francais.online` (Docker Zulip 13.2)
 
 1. **Binary-Identical Image & Project Transfer:**
-   - Stream `zulip-server-yandex:13.2-0` (`2.69 GB`) directly from `OLD_HOST_IP` to `FILES_HOST_IP` (`docker save zulip-server-yandex:13.2-0 | zstd -T0 | ssh root@FILES_HOST_IP "unzstd | docker load"`).
+   - Stream `zulip-server-yandex:13.2-0` (`2.69 GB`) directly from `OLD_HOST_IP` to `FILES_HOST_IP` (`docker save zulip-server-yandex:13.2-0 | zstd -T0 | ssh SSH_USER@FILES_HOST_IP "unzstd | docker load"`).
    - Copy `ZULIP_DIR` (`compose.yaml`, `compose.override.yaml`, `.env`, `zulip-git-version`, `entrypoint.sh`) to `ZULIP_DIR` on `FILES_HOST_IP` (`chmod 600 .env`).
    - Hardening & `.online` tweaks in `compose.override.yaml`:
      - Bind port strictly to loopback: `"127.0.0.1:64080:80"` (instead of `"64080:80"` on `0.0.0.0`).

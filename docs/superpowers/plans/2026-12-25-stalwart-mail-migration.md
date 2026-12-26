@@ -248,7 +248,7 @@ stream {
 **Interfaces:**
 - Consumes: Task 6 results all passing; **The owner's explicit go-ahead**
 
-- [ ] **Step 1 (the owner, any time before or after):** read the passwords with `ssh root@FILES_HOST_IP`, then add each account to the mail apps: server `mx.le-francais.ru`, IMAP 993 TLS, SMTP 465 TLS, username the full address, "normal password". Keep the old accounts in place.
+- [ ] **Step 1 (the owner, any time before or after):** read the passwords with `ssh SSH_USER@FILES_HOST_IP`, then add each account to the mail apps: server `mx.le-francais.ru`, IMAP 993 TLS, SMTP 465 TLS, username the full address, "normal password". Keep the old accounts in place.
 - [ ] **Step 2: Save the current MX record sets** from G-Core, then change both `le-francais.ru` and `mail.le-francais.ru` MX to `10 mx.le-francais.ru.`, TTL 600. Confirm on both nameservers.
 - [ ] **Step 3: Verify.** A message sent from outside to each of the four addresses arrives in Stalwart.
 - [ ] **Step 4: Catch-up import** 20 minutes after the change, and again after 24 hours: `rsync`, delta, import, commit, as in Task 5. Expected: imported count equals the delta count, and no message appears twice.

@@ -6,7 +6,7 @@
 
 **Architecture:** Request-scoped dual-domain middleware in both `le-francais` (Django 1.11 / Wagtail 2.1 — Python 3.9.16 in production Heroku-20 Docker, Python 3.7 syntax floor for local dev) and `courses-le-francais` (Django 6.1 / Wagtail 8.0, Python 3.12 Docker) inspects `request.get_host()` (`X-Forwarded-Host` from `<firstvds-ip>` Nginx) to rewrite response cookie domains (`.le-francais.ru` → `.le-francais.online`) and targeted HTML/JSON subdomain URLs at render time, while keeping `wagtailcore_site` and `django_site` single-row `.ru` until Day X. Cloudflare serves `le-francais.online` in Grey-Cloud (`proxied: false`) DNS-only mode with TLS ECH disabled, fronting ISPmanager-registered Nginx vhosts on `<firstvds-ip>` (with an `http {}` `geo`/`map` two-stage moderation gate) and Caddy vhosts on `<orange-pi-ip>`.
 
-**Tech Stack:** Django 1.11.29 / Wagtail 2.1 (production: Render multi-stage Docker `ghcr.io/renderinc/heroku-app-builder:v4-heroku-20` → `heroku-app-runner:v4-heroku-20` with `heroku/python` `3.9.16`; local Windows dev/tests: Python `3.7.16` via Micromamba), Django 6.1.1 / Wagtail 8.0 (Docker Python 3.12 via `uv`), Django 4.2.6 (`myvideosite` Docker), `PyJWT` (`2.8.0+` / `2.15.1`, RS256), PostgreSQL 15/16 (Render), ISPmanager 6 (`mgrctl`) + Nginx 1.26.3 + Apache 2.4 PHP CGI 8.3 (`<firstvds-ip>`), Caddy + Docker (`<orange-pi-ip>:8022`), Cloudflare API MCP, Render MCP, Firebase Hosting.
+**Tech Stack:** Django 1.11.29 / Wagtail 2.1 (production: Render multi-stage Docker `ghcr.io/renderinc/heroku-app-builder:v4-heroku-20` → `heroku-app-runner:v4-heroku-20` with `heroku/python` `3.9.16`; local Windows dev/tests: Python `3.7.16` via Micromamba), Django 6.1.1 / Wagtail 8.0 (Docker Python 3.12 via `uv`), Django 4.2.6 (`myvideosite` Docker), `PyJWT` (`2.8.0+` / `2.15.1`, RS256), PostgreSQL 15/16 (Render), ISPmanager 6 (`mgrctl`) + Nginx 1.26.3 + Apache 2.4 PHP CGI 8.3 (`<firstvds-ip>`), Caddy + Docker (`<orange-pi-ip>:<ssh-port>`), Cloudflare API MCP, Render MCP, Firebase Hosting.
 
 **Spec:** `C:\Users\anton\PycharmProjects\le-francais\docs\superpowers\specs\2026-12-04-online-mirror-phase1-design.md`
 
@@ -22,7 +22,7 @@
 ## Review Focus
 
 1. **Uppercase or port-suffixed `Host` headers (`WWW.LE-FRANCAIS.ONLINE:443`, `le-francais.online:8000`):** Must classify as `'online'`, rewrite `.le-francais.ru` cookies to `.le-francais.online`, and never trigger `EnforceCustomDomainMiddleware` redirect to `.ru` (tested in Task 1 & Task 4).
-2. **Emails and non-migrated `.ru` hosts inside HTML/JSON (`support@le-francais.ru`, `ilia.dumov@mail.le-francais.ru`, `https://pay.le-francais.ru/?order=LF-1`, `https://www.le-francais.eu/payments/`):** Must remain byte-for-byte untouched when `DualDomainMiddleware` rewrites `.online` responses (tested in Task 1 & Task 4).
+2. **Emails and non-migrated `.ru` hosts inside HTML/JSON (`support@le-francais.ru`, `PERSONAL_ALIAS@mail.le-francais.ru`, `https://pay.le-francais.ru/?order=LF-1`, `https://www.le-francais.eu/payments/`):** Must remain byte-for-byte untouched when `DualDomainMiddleware` rewrites `.online` responses (tested in Task 1 & Task 4).
 3. **Streaming, binary, or empty redirect responses (`StreamingHttpResponse`, `audio/mpeg`, `302` without body):** `DualDomainMiddleware` must never consume iterators or raise decode errors on binary payloads, while still rewriting `Set-Cookie` domains on redirects (tested in Task 1 & Task 4).
 4. **Logout cookie deletion (`response.delete_cookie('sessionid', domain='.le-francais.ru')` with `Max-Age=0`):** Must emit `Domain=.le-francais.online` on `.online` responses so browsers actually delete the cookie on logout (tested in Task 1 & Task 4).
 5. **Server-to-server `Authorization: Bearer <RS256 JWT>` and `listen_v2.php` calls during Stage A Basic Auth:** Nginx `gate.conf` must exempt `/api/auth/`, `/api/listen/`, `/dictionary/api/`, `/dictionary/verbs/` on `www.le-francais.online` and `/flashcards/` API paths on `courses.le-francais.online` so Nginx `auth_basic` never intercepts Bearer tokens or PHP audio verification (tested in Task 7 & Task 8).
@@ -52,12 +52,12 @@
 - **Modify:** `courses_le_francais\settings.py` — Append `'courses.le-francais.online'` after `'courses.le-francais.ru'` in `ALLOWED_HOSTS` (preserving `ALLOWED_HOSTS[0]` for T-Bank), add `'https://*.le-francais.online'` to `CSRF_TRUSTED_ORIGINS`, add `.online` origins to `CORS_ALLOWED_ORIGINS`, and insert `courses_le_francais.domains.DualDomainMiddleware` after `WhiteNoiseMiddleware`.
 - **Modify:** `courses_le_francais\le_francais_context_processors.py`, `courses_le_francais\le_francais_client.py`, `courses_le_francais\persmissions.py`, `courses_user\api_client.py`, `courses_user\middleware.py`, `courses_user\views.py`, `flash_cards\views.py`, `flash_cards\utils.py` — Use `domains.py` helpers for dynamic `.online` portal URLs, cookie domains, and dual-TLD RS256 JWT `iss`/`aud` claims.
 
-### Repository 3: `C:\Users\anton\PycharmProjects\myvideosite` & Orange Pi (`root@<orange-pi-ip>:8022`)
+### Repository 3: `C:\Users\anton\PycharmProjects\myvideosite` & Orange Pi (`<ssh-user>@<orange-pi-ip>:<ssh-port>`)
 - **Create:** `authapp\tests_dual_domain.py` — Tests verifying `video.le-francais.online` host acceptance and CSRF origin configuration.
 - **Modify:** `myvideosite\settings.py` & `nginx\nginx.conf` — Append `.le-francais.online` to `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and all 4 `valid_referers` directives.
 - **Modify (Remote `<orange-pi-ip>`):** `/etc/caddy/Caddyfile` — Add `video.le-francais.online` and `volontaire.le-francais.online` blocks.
 
-### Infrastructure: Cloudflare, Firebase, Google Cloud & FirstVDS (`root@<firstvds-ip>`)
+### Infrastructure: Cloudflare, Firebase, Google Cloud & FirstVDS (`<ssh-user>@<firstvds-ip>`)
 - **Cloudflare (`732fceb76dca6208fdace40dff7765ba`):** Disable `ech`, create Grey-Cloud `A`/verification `TXT` records.
 - **FirstVDS (`<firstvds-ip>`):** `/etc/nginx/conf.d/render_cache.conf`, `/etc/nginx/conf.d/online-gate-map.conf`, `/etc/nginx/online_qa.htpasswd`, ISPmanager `mgrctl` webdomains + Let's Encrypt certs + `/etc/nginx/vhosts-resources/{le-francais.online,courses.le-francais.online,files.le-francais.online}/*.conf`, `/var/www/www-root/data/www/files.le-francais.ru/listen_v2.php`, and `chat.le-francais.online` HTTP→HTTPS redirect + CSP `img-src`.
 
@@ -140,7 +140,7 @@ class DualDomainCoreTests(SimpleTestCase):
             '<a href="https://chat.le-francais.ru/">Chat</a> '
             '<a href="https://voting.le-francais.ru/">Vote</a> '
             '<a href="https://volontaire.le-francais.ru/">Vol</a> '
-            'mailto:support@le-francais.ru mailto:ilia.dumov@mail.le-francais.ru '
+            'mailto:support@le-francais.ru mailto:PERSONAL_ALIAS@mail.le-francais.ru '
             'user@www.le-francais.ru '
             'https://pay.le-francais.ru/?order=LF-1 '
             'https://mail.le-francais.ru/roundcube '
@@ -155,7 +155,7 @@ class DualDomainCoreTests(SimpleTestCase):
         self.assertIn('https://voting.le-francais.online/', rewritten)
         self.assertIn('https://volontaire.le-francais.online/', rewritten)
         self.assertIn('mailto:support@le-francais.ru', rewritten)
-        self.assertIn('mailto:ilia.dumov@mail.le-francais.ru', rewritten)
+        self.assertIn('mailto:PERSONAL_ALIAS@mail.le-francais.ru', rewritten)
         self.assertIn('user@www.le-francais.ru', rewritten)
         self.assertIn('https://pay.le-francais.ru/?order=LF-1', rewritten)
         self.assertIn('https://mail.le-francais.ru/roundcube', rewritten)
@@ -1333,13 +1333,13 @@ git commit -m "feat(domains): add dual-domain .le-francais.online middleware, co
 
 ---
 
-### Task 5: `myvideosite` & Orange Pi (`<orange-pi-ip>:8022`) Dual-Domain Video & Volontaire Setup
+### Task 5: `myvideosite` & Orange Pi (`<orange-pi-ip>:<ssh-port>`) Dual-Domain Video & Volontaire Setup
 
 **Files:**
 - Modify: `C:\Users\anton\PycharmProjects\myvideosite\myvideosite\settings.py:28-42`
 - Modify: `C:\Users\anton\PycharmProjects\myvideosite\nginx\nginx.conf:35,57,73,92`
 - Create: `C:\Users\anton\PycharmProjects\myvideosite\authapp\tests_dual_domain.py`
-- Modify (Remote `root@<orange-pi-ip>:8022`): `/root/myvideosite/myvideosite/settings.py`, `/root/myvideosite/nginx/nginx.conf`, `/etc/caddy/Caddyfile`
+- Modify (Remote `<ssh-user>@<orange-pi-ip>:<ssh-port>`): `/root/myvideosite/myvideosite/settings.py`, `/root/myvideosite/nginx/nginx.conf`, `/etc/caddy/Caddyfile`
 
 **Interfaces:**
 - Produces: `video.le-francais.online` and `volontaire.le-francais.online` TLS termination on Caddy `:443`, `myvideosite` Django host/CSRF acceptance, and Nginx `valid_referers` allowing embeds from `*.le-francais.online` alongside `*.le-francais.ru`.
@@ -1378,7 +1378,7 @@ class VideoDualDomainTests(SimpleTestCase):
 
 - [ ] **Step 2: Verify failure before editing `myvideosite`**
 
-Run test inside Docker on `<orange-pi-ip>:8022` (or local Python env if present):
+Run test inside Docker on `<orange-pi-ip>:<ssh-port>` (or local Python env if present):
 ```powershell
 Set-Location C:\Users\anton\PycharmProjects\myvideosite; python -c "import pathlib; t = pathlib.Path('nginx/nginx.conf').read_text(); assert '*.le-francais.online' in t"
 ```
@@ -1420,18 +1420,18 @@ Modify all 4 `valid_referers` lines (`lines 35, 57, 73, 92`) in `C:\Users\anton\
         valid_referers none blocked server_names *.le-francais.ru le-francais.ru *.le-francais.online le-francais.online 127.0.0.1 courses-le-francais.onrender.com;
 ```
 
-- [ ] **Step 4: Sync `myvideosite` & update `/etc/caddy/Caddyfile` on Orange Pi (`<orange-pi-ip>:8022`) and run tests**
+- [ ] **Step 4: Sync `myvideosite` & update `/etc/caddy/Caddyfile` on Orange Pi (`<orange-pi-ip>:<ssh-port>`) and run tests**
 
 *(Note: Run Caddy reload **after** Task 6 Step 1 creates DNS `A` records for `video.le-francais.online` and `volontaire.le-francais.online` so Caddy's ACME HTTP-01 challenge succeeds immediately.)*
 
 ```powershell
-scp -P 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" C:\Users\anton\PycharmProjects\myvideosite\myvideosite\settings.py root@<orange-pi-ip>:/root/myvideosite/myvideosite/settings.py
-scp -P 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" C:\Users\anton\PycharmProjects\myvideosite\nginx\nginx.conf root@<orange-pi-ip>:/root/myvideosite/nginx/nginx.conf
-scp -P 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" C:\Users\anton\PycharmProjects\myvideosite\authapp\tests_dual_domain.py root@<orange-pi-ip>:/root/myvideosite/authapp/tests_dual_domain.py
-ssh -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@<orange-pi-ip> "docker exec myvideosite-web-1 python manage.py test authapp.tests_dual_domain -v 2 && docker exec myvideosite-nginx-1 nginx -t && docker exec myvideosite-nginx-1 nginx -s reload && docker restart myvideosite-web-1"
+scp -P <ssh-port> -i "<ssh-key>" C:\Users\anton\PycharmProjects\myvideosite\myvideosite\settings.py <ssh-user>@<orange-pi-ip>:/root/myvideosite/myvideosite/settings.py
+scp -P <ssh-port> -i "<ssh-key>" C:\Users\anton\PycharmProjects\myvideosite\nginx\nginx.conf <ssh-user>@<orange-pi-ip>:/root/myvideosite/nginx/nginx.conf
+scp -P <ssh-port> -i "<ssh-key>" C:\Users\anton\PycharmProjects\myvideosite\authapp\tests_dual_domain.py <ssh-user>@<orange-pi-ip>:/root/myvideosite/authapp/tests_dual_domain.py
+ssh -p <ssh-port> -i "<ssh-key>" <ssh-user>@<orange-pi-ip> "docker exec myvideosite-web-1 python manage.py test authapp.tests_dual_domain -v 2 && docker exec myvideosite-nginx-1 nginx -t && docker exec myvideosite-nginx-1 nginx -s reload && docker restart myvideosite-web-1"
 ```
 
-Append to `/etc/caddy/Caddyfile` on `root@<orange-pi-ip>:8022` (preserving all existing `.ru` blocks):
+Append to `/etc/caddy/Caddyfile` on `<ssh-user>@<orange-pi-ip>:<ssh-port>` (preserving all existing `.ru` blocks):
 ```caddyfile
 volontaire.le-francais.online {
 	reverse_proxy localhost:3000
@@ -1443,7 +1443,7 @@ video.le-francais.online {
 ```
 Validate and reload Caddy:
 ```powershell
-ssh -p 8022 -i "$env:USERPROFILE\.ssh\id_ed25519" root@<orange-pi-ip> "caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
+ssh -p <ssh-port> -i "<ssh-key>" <ssh-user>@<orange-pi-ip> "caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy"
 ```
 Expected: `Valid configuration` and `Ran 2 tests ... OK`.
 
@@ -1545,7 +1545,7 @@ Expected: `@`, `www`, `courses`, `files`, `chat` -> `<firstvds-ip>`; `video`, `v
 
 ### Task 7: FirstVDS (`<firstvds-ip>`) ISPmanager Registration, Let's Encrypt, `files` / `listen_v2.php`, `chat`, and Two-Stage `gate.conf`
 
-**Files (Remote `root@<firstvds-ip>`):**
+**Files (Remote `<ssh-user>@<firstvds-ip>`):**
 - Modify: `/etc/nginx/conf.d/render_cache.conf`
 - Create: `/etc/nginx/conf.d/online-gate-map.conf`
 - Create: `/etc/nginx/online_qa.htpasswd`
@@ -1562,7 +1562,7 @@ Expected: `@`, `www`, `courses`, `files`, `chat` -> `<firstvds-ip>`; `video`, `v
 
 - [ ] **Step 1: Harden `/etc/nginx/conf.d/render_cache.conf` and create `/etc/nginx/conf.d/online-gate-map.conf` + `/etc/nginx/online_qa.htpasswd`**
 
-On `root@<firstvds-ip>`:
+On `<ssh-user>@<firstvds-ip>`:
 
 1. Update `/etc/nginx/conf.d/render_cache.conf`:
 ```nginx
@@ -1614,12 +1614,12 @@ map $http_origin $files_online_cors_origin {
 
 3. Generate `/etc/nginx/online_qa.htpasswd` (using `openssl passwd -6` on `<firstvds-ip>` with a dedicated QA password):
 ```powershell
-ssh root@<firstvds-ip> "umask 077; PASS=\$(openssl rand -base64 16); HASH=\$(openssl passwd -6 \"\$PASS\"); printf 'qa:%s\n' \"\$HASH\" > /etc/nginx/online_qa.htpasswd; chmod 640 /etc/nginx/online_qa.htpasswd; chown root:www-data /etc/nginx/online_qa.htpasswd; echo \"QA_USER=qa QA_PASS=\$PASS\""
+ssh <ssh-user>@<firstvds-ip> "umask 077; PASS=\$(openssl rand -base64 16); HASH=\$(openssl passwd -6 \"\$PASS\"); printf 'qa:%s\n' \"\$HASH\" > /etc/nginx/online_qa.htpasswd; chmod 640 /etc/nginx/online_qa.htpasswd; chown root:www-data /etc/nginx/online_qa.htpasswd; echo \"QA_USER=qa QA_PASS=\$PASS\""
 ```
 
 - [ ] **Step 2: Register `le-francais.online`, `courses.le-francais.online`, and `files.le-francais.online` + Let's Encrypt certs via ISPmanager `mgrctl`**
 
-Run on `root@<firstvds-ip>`:
+Run on `<ssh-user>@<firstvds-ip>`:
 ```bash
 # 1. Main site (le-francais.online + www.le-francais.online)
 /usr/local/mgr5/sbin/mgrctl -m ispmgr webdomain.edit \
@@ -1658,7 +1658,7 @@ Run on `root@<firstvds-ip>`:
 ```
 Verify all 4 `.online` sites and active Let's Encrypt certs appear in ISPmanager:
 ```powershell
-ssh root@<firstvds-ip> "/usr/local/mgr5/sbin/mgrctl -m ispmgr webdomain | grep '\.online'; /usr/local/mgr5/sbin/mgrctl -m ispmgr sslcert | grep '\.online'"
+ssh <ssh-user>@<firstvds-ip> "/usr/local/mgr5/sbin/mgrctl -m ispmgr webdomain | grep '\.online'; /usr/local/mgr5/sbin/mgrctl -m ispmgr sslcert | grep '\.online'"
 ```
 
 - [ ] **Step 3: Configure ISPmanager-safe `/etc/nginx/vhosts-resources/<domain>/*.conf` proxy, gate, internal MP3, and `chat` CSP rules**
@@ -1861,8 +1861,8 @@ $url = $is_online
 
 Run in PowerShell:
 ```powershell
-ssh root@<firstvds-ip> "nginx -t && apache2ctl -t && systemctl reload apache2 && systemctl reload nginx"
-ssh root@<firstvds-ip> "echo '--- HTML Stage A (expect 401) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/; echo '--- ads.txt (expect 200) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/ads.txt; echo '--- robots.txt (expect 200) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/robots.txt; echo '--- apex 301 (expect 301) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://le-francais.online/; echo '--- chat http 301 (expect 301) ---'; curl -s -o /dev/null -w '%{http_code}\n' http://chat.le-francais.online/; echo '--- direct french-1.mp3 blocked (expect 404/403) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://files.le-francais.online/lecons/french-1.mp3"
+ssh <ssh-user>@<firstvds-ip> "nginx -t && apache2ctl -t && systemctl reload apache2 && systemctl reload nginx"
+ssh <ssh-user>@<firstvds-ip> "echo '--- HTML Stage A (expect 401) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/; echo '--- ads.txt (expect 200) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/ads.txt; echo '--- robots.txt (expect 200) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://www.le-francais.online/robots.txt; echo '--- apex 301 (expect 301) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://le-francais.online/; echo '--- chat http 301 (expect 301) ---'; curl -s -o /dev/null -w '%{http_code}\n' http://chat.le-francais.online/; echo '--- direct french-1.mp3 blocked (expect 404/403) ---'; curl -s -o /dev/null -w '%{http_code}\n' https://files.le-francais.online/lecons/french-1.mp3"
 ```
 Expected: `401`, `200`, `200`, `301`, `301`, `404` (internal location blocks direct MP3 access).
 
@@ -1889,16 +1889,16 @@ Expected: `401`, `200`, `200`, `301`, `301`, `404` (internal location blocks dir
 Run in PowerShell (substituting `$QA_CREDS = "qa:<QA_PASS>"`):
 ```powershell
 # 1. Verify canonical, AdFinity 2789, and absence of .ru content URLs on www.le-francais.online
-ssh root@<firstvds-ip> "curl -su '$QA_CREDS' 'https://www.le-francais.online/conjugaison/avoir/?test_gpt_disabled=1' | grep -E 'rel=\"canonical\"|adfinity|files\.le-francais'"
+ssh <ssh-user>@<firstvds-ip> "curl -su '$QA_CREDS' 'https://www.le-francais.online/conjugaison/avoir/?test_gpt_disabled=1' | grep -E 'rel=\"canonical\"|adfinity|files\.le-francais'"
 
 # 2. Verify robots.txt and sitemap.xml emit https://www.le-francais.online
-ssh root@<firstvds-ip> "curl -s https://www.le-francais.online/robots.txt; curl -su '$QA_CREDS' https://www.le-francais.online/sitemap.xml"
+ssh <ssh-user>@<firstvds-ip> "curl -s https://www.le-francais.online/robots.txt; curl -su '$QA_CREDS' https://www.le-francais.online/sitemap.xml"
 
 # 3. Verify Set-Cookie domain on .online vs .ru (regression check on live .ru!)
-ssh root@<firstvds-ip> "curl -sI -u '$QA_CREDS' https://www.le-francais.online/accounts/login/ | grep -i set-cookie; curl -sI https://www.le-francais.ru/accounts/login/ | grep -i set-cookie"
+ssh <ssh-user>@<firstvds-ip> "curl -sI -u '$QA_CREDS' https://www.le-francais.online/accounts/login/ | grep -i set-cookie; curl -sI https://www.le-francais.ru/accounts/login/ | grep -i set-cookie"
 
 # 4. Verify >50 KB payload transfer size & HTTP 200 across subdomains
-ssh root@<firstvds-ip> "curl -su '$QA_CREDS' -o /dev/null -w 'www bytes=%{size_download} code=%{http_code}\n' https://www.le-francais.online/conjugaison/etre/"
+ssh <ssh-user>@<firstvds-ip> "curl -su '$QA_CREDS' -o /dev/null -w 'www bytes=%{size_download} code=%{http_code}\n' https://www.le-francais.online/conjugaison/etre/"
 ```
 Expected:
 - `canonical` is `https://www.le-francais.online/conjugaison/avoir/`, AdFinity tag is `https://cdn.adfinity.pro/code/2789/adfinity.js`, Polly MP3 URLs point to `https://files.le-francais.online/...`.
@@ -1910,7 +1910,7 @@ Expected:
 
 - [ ] **Step 3: Flip `online-gate-map.conf` from `"qa"` to `"moderation"` (Stage B) and verify bot vs. browser access**
 
-On `root@<firstvds-ip>`, edit `/etc/nginx/conf.d/online-gate-map.conf`:
+On `<ssh-user>@<firstvds-ip>`, edit `/etc/nginx/conf.d/online-gate-map.conf`:
 ```nginx
 map $host $online_gate_stage {
     default "moderation";
@@ -1918,7 +1918,7 @@ map $host $online_gate_stage {
 ```
 Reload and verify Stage B rules:
 ```powershell
-ssh root@<firstvds-ip> "nginx -t && systemctl reload nginx && echo '--- Chrome UA (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0' https://www.le-francais.online/ && echo '--- Mediapartners-Google (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mediapartners-Google' https://www.le-francais.online/ && echo '--- YandexPartner (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; YandexPartner/3.0)' https://www.le-francais.online/ && echo '--- Googlebot Search Indexer (expect 401) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' https://www.le-francais.online/ && echo '--- YandexBot Search Indexer (expect 401) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)' https://www.le-francais.online/"
+ssh <ssh-user>@<firstvds-ip> "nginx -t && systemctl reload nginx && echo '--- Chrome UA (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0' https://www.le-francais.online/ && echo '--- Mediapartners-Google (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mediapartners-Google' https://www.le-francais.online/ && echo '--- YandexPartner (expect 200) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; YandexPartner/3.0)' https://www.le-francais.online/ && echo '--- Googlebot Search Indexer (expect 401) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' https://www.le-francais.online/ && echo '--- YandexBot Search Indexer (expect 401) ---' && curl -s -o /dev/null -w '%{http_code}\n' -A 'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)' https://www.le-francais.online/"
 ```
 Expected: `200`, `200`, `200`, `401`, `401`.
 

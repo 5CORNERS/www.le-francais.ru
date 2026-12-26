@@ -43,7 +43,7 @@
 - Create: `/etc/sysctl.d/99-network-quic.conf`
 
 **Interfaces:**
-- Consumes: Root SSH key access via `ssh-mcp` profile `files-le-francais-online` (`root@FILES_HOST_IP:22`).
+- Consumes: SSH key access via `ssh-mcp` profile `files-le-francais-online` (`SSH_USER@FILES_HOST_IP:SSH_PORT`).
 - Produces:
   - `Ubuntu 26.04.1 LTS (resolute)` running kernel `6.14+` / `6.17+` and `OpenSSL 3.5.5-1ubuntu3`.
   - Active `4 GiB` `/swapfile` (`vm.swappiness=10`) + TCP BBR + `7.5 MB` UDP socket buffers for QUIC.
@@ -186,12 +186,12 @@ cat MIGRATION_KEY.pub
 3. On `files-le-francais-online`, pull the mail TLS & DKIM files over SSH:
 ```bash
 SSH_OPTS="-i MIGRATION_KEY -o StrictHostKeyChecking=accept-new"
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.crt MAIL_TLS_DIR/mail.le-francais.ru.crt
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.key MAIL_TLS_DIR/mail.le-francais.ru.key
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.crt MAIL_TLS_DIR/le-francais.ru.crt
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.key MAIL_TLS_DIR/le-francais.ru.key
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.private MAIL_TLS_DIR/dkim/le-francais.ru.private
-scp $SSH_OPTS root@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.private MAIL_TLS_DIR/dkim/mail.le-francais.ru.private
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.crt MAIL_TLS_DIR/mail.le-francais.ru.crt
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.key MAIL_TLS_DIR/mail.le-francais.ru.key
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.crt MAIL_TLS_DIR/le-francais.ru.crt
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.key MAIL_TLS_DIR/le-francais.ru.key
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/le-francais.ru.private MAIL_TLS_DIR/dkim/le-francais.ru.private
+scp $SSH_OPTS SSH_USER@OLD_HOST_IP:OLD_MAIL_TLS_DIR/mail.le-francais.ru.private MAIL_TLS_DIR/dkim/mail.le-francais.ru.private
 chmod 0644 MAIL_TLS_DIR/*.crt
 chmod 0600 MAIL_TLS_DIR/*.key MAIL_TLS_DIR/dkim/*.private
 ```
@@ -696,7 +696,7 @@ rsync -aH --stats \
   --exclude='/stream.php' \
   --exclude='/listen_v2.php' \
   --exclude='/listen_test.php' \
-  root@OLD_HOST_IP:/var/www/www-root/data/www/files.le-francais.ru/ \
+  SSH_USER@OLD_HOST_IP:/var/www/www-root/data/www/files.le-francais.ru/ \
   /var/www/files.le-francais.online/
 chown -R www-root:www-root /var/www/files.le-francais.online
 du -sh /var/www/files.le-francais.online
@@ -1079,7 +1079,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get install -y docker.io docker-compose-v2
 systemctl enable --now docker
 
-ssh -i MIGRATION_KEY -o StrictHostKeyChecking=accept-new root@OLD_HOST_IP \
+ssh -i MIGRATION_KEY -o StrictHostKeyChecking=accept-new SSH_USER@OLD_HOST_IP \
   "docker save zulip-server-yandex:13.2-0 | zstd -T0" | unzstd | docker load
 
 docker images zulip-server-yandex:13.2-0
@@ -1094,7 +1094,7 @@ mkdir -p ZULIP_DIR
 rsync -a \
   -e "ssh -i MIGRATION_KEY -o StrictHostKeyChecking=accept-new" \
   --exclude='.git' \
-  root@OLD_HOST_IP:ZULIP_DIR/ \
+  SSH_USER@OLD_HOST_IP:ZULIP_DIR/ \
   ZULIP_DIR/
 chmod 0600 ZULIP_DIR/.env
 ```
@@ -1122,10 +1122,10 @@ done
 docker volume create docker-zulip-13_zulip >/dev/null
 rsync -aH --delete \
   -e "ssh -i MIGRATION_KEY -o StrictHostKeyChecking=accept-new" \
-  root@OLD_HOST_IP:/var/lib/docker/volumes/docker-zulip-13_zulip/_data/ \
+  SSH_USER@OLD_HOST_IP:/var/lib/docker/volumes/docker-zulip-13_zulip/_data/ \
   /var/lib/docker/volumes/docker-zulip-13_zulip/_data/
 
-ssh -i MIGRATION_KEY root@OLD_HOST_IP \
+ssh -i MIGRATION_KEY SSH_USER@OLD_HOST_IP \
   "docker exec docker-zulip-13-database-1 pg_dump -Fc -U zulip zulip" \
   | docker compose exec -T database pg_restore -U zulip -d zulip --clean --if-exists --no-owner
 
@@ -1324,11 +1324,11 @@ Expected: `Verify return code: 0 (ok)` and `CN=mail.le-francais.ru` on `:993`, `
 1. Sync `OLD_MAIL_PASSWORD_FILE` and `OLD_MAILDIR_ROOT/` into `MAIL_WORKDIR/` (`chmod 0700`) on `files-le-francais-online`:
 ```bash
 install -d -m 0700 MAIL_WORKDIR
-scp -i MIGRATION_KEY root@OLD_HOST_IP:OLD_MAIL_PASSWORD_FILE MAIL_WORKDIR/OLD_MAIL_PASSWORD_FILE
+scp -i MIGRATION_KEY SSH_USER@OLD_HOST_IP:OLD_MAIL_PASSWORD_FILE MAIL_WORKDIR/OLD_MAIL_PASSWORD_FILE
 chmod 0600 MAIL_WORKDIR/OLD_MAIL_PASSWORD_FILE
 rsync -aH --delete \
   -e "ssh -i MIGRATION_KEY" \
-  root@OLD_HOST_IP:OLD_MAILDIR_ROOT/ \
+  SSH_USER@OLD_HOST_IP:OLD_MAILDIR_ROOT/ \
   MAIL_WORKDIR/email/
 ```
 
@@ -1566,7 +1566,7 @@ rsync -aH --delete --stats \
   --exclude='/stream.php' \
   --exclude='/listen_v2.php' \
   --exclude='/listen_test.php' \
-  root@OLD_HOST_IP:/var/www/www-root/data/www/files.le-francais.ru/ \
+  SSH_USER@OLD_HOST_IP:/var/www/www-root/data/www/files.le-francais.ru/ \
   /var/www/files.le-francais.online/
 chown -R www-root:www-root /var/www/files.le-francais.online
 ```
@@ -1584,10 +1584,10 @@ cd ZULIP_DIR
 docker compose stop zulip
 rsync -aH --delete \
   -e "ssh -i MIGRATION_KEY" \
-  root@OLD_HOST_IP:/var/lib/docker/volumes/docker-zulip-13_zulip/_data/ \
+  SSH_USER@OLD_HOST_IP:/var/lib/docker/volumes/docker-zulip-13_zulip/_data/ \
   /var/lib/docker/volumes/docker-zulip-13_zulip/_data/
 
-ssh -i MIGRATION_KEY root@OLD_HOST_IP \
+ssh -i MIGRATION_KEY SSH_USER@OLD_HOST_IP \
   "docker exec docker-zulip-13-database-1 pg_dump -Fc -U zulip zulip" \
   | docker compose exec -T database pg_restore -U zulip -d zulip --clean --if-exists --no-owner
 
