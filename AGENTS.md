@@ -195,6 +195,7 @@ tools\bin\micromamba.exe run -p tools\env python forum_editor_src/scripts/parity
 8. **Documentation Location:**
    * `docs/superpowers/` is only for documents produced by the superpowers skills: designs in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and plans in `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`.
    * All other documentation goes in `docs/` or next to the code it describes.
+   * **This GitHub repository is public, so every pushed doc is published.** Keep server IPs, personal addresses (email, home, phone), secret file locations, and SSH or firewall configuration out of committed docs. Use placeholders such as `<server-ip>` instead. Check this before committing, because pushed content stays in the Git history even if it is deleted later.
 
 9. **Trello:**
    * Both projects (`le-francais` and `courses-le-francais`) share one Trello board: [Courses Le-Francais - Backlog](https://trello.com/b/RssLdzXU/courses-le-francais-backlog).
