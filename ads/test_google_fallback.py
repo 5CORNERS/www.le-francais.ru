@@ -171,6 +171,27 @@ class GoogleFallbackMarkupTestCase(TestCase):
         self.assertIn('google-body', html)
         self.assertNotIn('includeAd(', html)
 
+    def _render_middle_place(self, has_payed, country_code='FR'):
+        PageLayoutAdvertisementSnippet.objects.create(
+            name='snippet middle', code='conjugations_sidebar_middle', page_type='conjugation_verb',
+            placement='sidebar', live=True, body=[('html', '<div id="google-body"></div>')],
+        )
+        user = User.objects.create_user(username='member', email='member@test.com', password='password')
+        source = "{% load conjugation_tags %}{% conjugation_advertisement_body 'conjugations_sidebar_middle' %}"
+        with patch.object(User, 'has_payed', return_value=has_payed):
+            return self._render(source, country_code, user=user)
+
+    def test_logged_in_user_who_has_not_paid_sees_ads_in_other_verb_places(self):
+        self.assertIn('google-body', self._render_middle_place(has_payed=False))
+
+    def test_logged_in_user_who_has_not_paid_gets_our_ads_in_blocked_country(self):
+        self.assertIn('includeAd(', self._render_middle_place(has_payed=False, country_code='RU'))
+
+    def test_paying_user_sees_no_ads_in_other_verb_places(self):
+        html = self._render_middle_place(has_payed=True)
+        self.assertNotIn('google-body', html)
+        self.assertNotIn('includeAd(', html)
+
 
 class PageSourcesTestCase(TestCase):
     def _source(self, template_name):

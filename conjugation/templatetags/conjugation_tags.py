@@ -47,7 +47,7 @@ def conjugation_advertisement_body(context, code, google_unit=None, google_sizes
     try:
         request = context.get('request')
         user = request.user
-        if user.is_authenticated and user.has_payed and not code=='conjugations_sidebar_top':
+        if user.is_authenticated and user.has_payed() and not code=='conjugations_sidebar_top':
             return dict(body=None)
         snippet:PageLayoutAdvertisementSnippet = PageLayoutAdvertisementSnippet.objects.filter(code=code).exclude(live=False).first()
         placements = [p.code for p in snippet.placements.all()]
