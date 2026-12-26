@@ -395,6 +395,15 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Le-francais.ru <no-reply@m
 DEFAULT_REPLY_TO_EMAIL = os.getenv('DEFAULT_REPLY_TO_EMAIL', DEFAULT_FROM_EMAIL)
 SERVER_EMAIL = os.getenv('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
 
+# Comma-separated. Who is told about donations, coffees and lesson activations.
+OWNER_NOTIFICATION_EMAILS = [
+    email.strip()
+    for email in (os.getenv('OWNER_NOTIFICATION_EMAILS') or 'support@le-francais.ru').split(',')
+    if email.strip()
+]
+# Comma-separated. IPs hidden by the "Exclude users: Admins" filter in the ads log admin.
+ADS_EXCLUDED_IPS = [ip.strip() for ip in os.getenv('ADS_EXCLUDED_IPS', '').split(',') if ip.strip()]
+
 # if os.getenv('EMAIL_HOST', False):
 #     EMAIL_HOST = os.getenv('EMAIL_HOST')
 #     EMAIL_PORT = os.getenv('EMAIL_PORT')

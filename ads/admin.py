@@ -1,5 +1,6 @@
 import csv
 
+from django.conf import settings
 from django.contrib import admin
 from django.db.models import Q, Subquery, OuterRef, Count, IntegerField
 from django.http import HttpResponse
@@ -208,7 +209,7 @@ class ExcludeUserFilter(admin.SimpleListFilter):
 
     def queryset(self, request, queryset):
         if self.value() == 'admins':
-            return queryset.exclude(Q(ip='94.188.74.123')|Q(user__is_superuser=True))
+            return queryset.exclude(Q(ip__in=settings.ADS_EXCLUDED_IPS) | Q(user__is_superuser=True))
         else:
             return queryset
 

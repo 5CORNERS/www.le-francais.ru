@@ -296,7 +296,7 @@ class GiveMeACoffee(View):
                                 request.user.email,
                                 str(lesson_page.lesson_number)),
                             from_email=settings.DEFAULT_FROM_EMAIL,
-                            recipient_list=['ilia.dumov@gmail.com']
+                            recipient_list=settings.OWNER_NOTIFICATION_EMAILS
                         )
                         data = dict(result="SUCCESS",
                                     description=message_left(cup_amount))
@@ -331,7 +331,7 @@ class ActivateLesson(View):
                                 request.user.email, lesson.lesson_number,
                                 cup_amount),
                             from_email=settings.DEFAULT_FROM_EMAIL,
-                            recipient_list=['ilia.dumov@gmail.com']
+                            recipient_list=settings.OWNER_NOTIFICATION_EMAILS
                         )
                         data = dict(result="SUCCESS", left=cup_amount)
                     except BaseException as e:

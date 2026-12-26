@@ -1,5 +1,6 @@
 from email.utils import formataddr
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMessage
 from django.db import models
@@ -115,7 +116,7 @@ class Donation(models.Model):
                  f'\n'
                  f'Комментарий к пожертвованию:\n'
                  f'{self.comment}',
-            to=[formataddr(('ILYA DUMOV', 'ilia.dumov@gmail.com'))],
+            to=settings.OWNER_NOTIFICATION_EMAILS,
             reply_to=[reply_to] if reply_to else None
         ).send()
 
