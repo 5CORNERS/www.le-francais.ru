@@ -9,7 +9,7 @@ This document serves as the primary system context for **Antigravity CLI (`agy`)
 * **Project**: Le-Francais.ru (Educational French language learning and certification platform).
 * **Production Hosting**: Render.com (`render.yaml`, `Dockerfile`).
 * **Production Git Branch**: **`render`** (⚠️ **CRITICAL:** The primary production branch is **`render`**, NOT `master` or `main`. All feature branches, diffs, and production pull requests must be based on and targeted to `render`).
-* **Default Encoding**: UTF-8 with CRLF line endings on Windows.
+* **Default Encoding**: UTF-8.
 
 ---
 
@@ -169,10 +169,12 @@ tools\bin\micromamba.exe run -p tools\env python forum_editor_src/scripts/parity
 
 5. **Source Control & Git Mandates:**
    * **Target branch is `render`.**
-   * Never stage or commit changes without explicit instructions from the user.
+   * **Always commit your changes and docs.** Commit finished work without asking, on a feature branch, and don't leave uncommitted files behind. Specs, plans and other docs are committed too.
+   * Push, open pull requests and merge only when the user asks.
    * Never use `git add .` or `git add -A`. Only stage the specific modified or created files.
    * **Always check the remote before starting work:** run `git fetch origin`, then check whether the current branch has already been merged into `render`. Use `gh pr list --head <current-branch> --state all` together with `git log --oneline origin/render..HEAD`; `git branch -r --merged origin/render` alone misses squash merges.
    * The branch counts as merged when its latest PR is merged and it has no open PR. Commits that are already in `render` don't count as new work. A branch with an open PR is still active, so keep working on it.
+   * **Check open pull requests before starting work:** run `gh pr list --state open`, and `gh pr diff <number> --name-only` for any that look related. If an open PR changes the same files or holds changes your task depends on, tell the user before you start and agree whether to wait, build on that branch or go ahead separately.
    * **If the current branch is already merged, do not continue on it.** Start a new branch from the latest `render` (`git switch -c <new-branch> origin/render`). Uncommitted changes in the working tree carry over to the new branch.
 
 6. **Forum Post Editor:**
@@ -181,6 +183,25 @@ tools\bin\micromamba.exe run -p tools\env python forum_editor_src/scripts/parity
    * Never hand-edit `home/static/js/forum-editor.js`; change `forum_editor_src/src/`, run `npm run build`, commit source + bundle + `.map` together.
    * Do not add `?v=` query strings to `{% static %}` tags — `CompressedManifestStaticFilesStorage` hashes file names at `collectstatic`. Locally (`DEBUG`), hard-reload the page to pick up a rebuilt bundle.
    * Rollback to the legacy editor: env `FORUM_EDITOR_LEGACY=True` (also `true`/`1`/`yes`) or `?editor=legacy` on a page URL.
+
+7. **Render Pull Request Previews:**
+   * Render automatically creates a preview for **every** PR into `render`, drafts included.
+   * If the PR doesn't need a preview (docs, tests, refactoring, anything not worth opening in a browser), put `[skip preview]` in the PR **title** when you create it: `gh pr create --base render --title "[skip preview] docs: ..."`. It has no effect in a commit message.
+   * The tag can be added or removed later, and Render then deletes or creates the preview. Keep it in the title for as long as no preview is wanted.
+   * Don't use `[skip render]` in place of `[skip preview]`: it can also skip the production deploy when the PR is merged.
+   * Previews have no database of their own in this project, and migrations don't run on them (`bin/pre_deploy.py` skips previews). Treat a preview as connected to production data, and don't expect new migrations to be applied there.
+   * Render deletes the preview when the PR is merged or closed.
+
+8. **Documentation Location:**
+   * `docs/superpowers/` is only for documents produced by the superpowers skills: designs in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and plans in `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`.
+   * All other documentation goes in `docs/` or next to the code it describes.
+
+9. **Trello:**
+   * Both projects (`le-francais` and `courses-le-francais`) share one Trello board: [Courses Le-Francais - Backlog](https://trello.com/b/RssLdzXU/courses-le-francais-backlog).
+   * **Before starting a task**, look for its card. Read the description, checklists and comments, and check "In Progress" for work that overlaps with yours. If there is no card, offer to create one.
+   * **Card flow:** topic list (e.g. "Backend", "Studio, Editor & Content") → "In Progress" → "fixed (to be verified)" → "Done". Move a card to "In Progress" when you start and to "fixed (to be verified)" when the work is finished. A person moves it to "Done" after checking it.
+   * **Keep the card current:** update the `**Статус:**` line and what is done and left, tick checklist items, and link the PR. Only write what has actually been done and checked.
+   * Write cards in Russian, like the rest of the board. Never put secrets, passwords or tokens in them.
 
 ---
 
