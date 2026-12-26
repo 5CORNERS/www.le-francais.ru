@@ -198,7 +198,8 @@ def include_ad(ad_unit_name, ad_unit_placement_codes,
                adsense_placement=None,
                adsense_inline_adunit_name=None,
                adsense_in_house=None,
-               wo_script=False, empty_div=False):
+               wo_script=False, empty_div=False,
+               google_unit=None, google_sizes=None):
     if sizes_str is not None:
         sizes_list = parse_sizes_to_list(sizes_str)
     else:
@@ -219,7 +220,8 @@ def include_ad(ad_unit_name, ad_unit_placement_codes,
         'sizes_list': json.dumps(sizes_list),
         'floating_image': floating_image, 'ad_unit_utm_source': utm_source,
         'adsense': adsense, 'id': shortuuid.uuid(),
-        'wo_script':wo_script
+        'wo_script':wo_script,
+        'google_unit': google_unit, 'google_sizes': google_sizes,
     }
 
 

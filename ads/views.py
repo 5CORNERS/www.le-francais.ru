@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.views.generic import RedirectView, TemplateView
 from user_sessions.models import Session as UserSession
 
+from home.utils import is_gpt_disabled
+
 from .consts import LOG_TYPE_VIEW, LOG_TYPE_CLICK
 from .models import Creative, LineItem, Log
 from .utils import clear_session_data, calculate_times, merge_ads_session_state
@@ -144,6 +146,8 @@ def get_creative_dict(request) -> Dict:
     now = timezone.now()
     now_isoformat = now.isoformat()
     line_items = LineItem.objects.filter(disable=False).order_by('-priority')
+    if not is_gpt_disabled(request):
+        line_items = line_items.exclude(only_when_google_disabled=True)
 
     # line_items = line_items.filter(
     #     Q(targeting_country__isnull=True) | Q(targeting_country__contains=[country_code], targeting_invert=False)

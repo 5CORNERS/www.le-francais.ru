@@ -42,7 +42,8 @@ def option_url(context, option):
 
 
 @register.inclusion_tag('tags/conjugation_advert_body.html', takes_context=True)
-def conjugation_advertisement_body(context, code, gpt_disabled=None):
+def conjugation_advertisement_body(context, code, google_unit=None, google_sizes=None):
+    """With google_unit, our ad server comes first and Google fills the place when it has nothing to show."""
     try:
         request = context.get('request')
         user = request.user
@@ -50,10 +51,14 @@ def conjugation_advertisement_body(context, code, gpt_disabled=None):
             return dict(body=None)
         snippet:PageLayoutAdvertisementSnippet = PageLayoutAdvertisementSnippet.objects.filter(code=code).exclude(live=False).first()
         placements = [p.code for p in snippet.placements.all()]
-        if gpt_disabled is None:
-            gpt_disabled = context.get('is_gpt_disabled')
+        gpt_disabled = context.get('is_gpt_disabled')
+        own_ads_first = google_unit is not None
+        if gpt_disabled or (user.is_authenticated and user.has_payed()):
+            google_unit = None
         return dict(body=snippet.body, snippet=snippet,
-                    gpt_disabled=gpt_disabled,
+                    use_own_ads=gpt_disabled or own_ads_first,
+                    google_unit=google_unit,
+                    google_sizes=google_sizes,
                     request=context.get('request'),
                     utm_source=f"{snippet.code}",
                     placements=placements

@@ -236,6 +236,34 @@ function pushAdToQueue(div) {
     }
 }
 
+function showGoogleFallback($div) {
+    const unit = $div.data('google-unit');
+    let sizes = $div.data('google-sizes');
+    if (!unit || !Array.isArray(sizes)) {
+        return;
+    }
+    if (!Array.isArray(sizes[0])) {
+        sizes = [sizes];
+    }
+    const containerWidth = $div.parent().width();
+    sizes = sizes.filter(s => Number(s[0]) <= containerWidth);
+    if (!sizes.length) {
+        return;
+    }
+    const id = $div.attr('id');
+    window.googletag = window.googletag || {};
+    window.googletag.cmd = window.googletag.cmd || [];
+    window.googletag.cmd.push(() => {
+        const slot = window.googletag.defineSlot(unit, sizes, id);
+        if (!slot) {
+            return;
+        }
+        slot.addService(window.googletag.pubads());
+        window.googletag.enableServices();
+        window.googletag.display(id);
+    });
+}
+
 function loadAd(div, onComplete) {
     const finish = typeof onComplete === 'function' ? onComplete : () => {};
     let $div = $(div);
@@ -254,6 +282,7 @@ function loadAd(div, onComplete) {
     if (hasSizeMapping) {
         allowableSizes = getSizes(sizes, containerWidth, window.innerWidth)
         if (!allowableSizes.length) {
+            showGoogleFallback($div);
             finish();
             return
         }
@@ -262,9 +291,10 @@ function loadAd(div, onComplete) {
     }
 
     $div.data('sizes', allowableSizes).data('container-width', containerWidth)
+    const testGptDisabled = new URLSearchParams(window.location.search).get('test_gpt_disabled');
     $.ajax(Urls['ads:getCreative'](), {
         method: 'GET',
-        data: {
+        data: Object.assign({
             sizes: allowableSizes.map((size, i) => {
                 return `${size[0]}x${size[1]}:${size[2]}`
             }),
@@ -274,7 +304,7 @@ function loadAd(div, onComplete) {
             page_view_id: window.pageViewID,
             exclude_labels: window.pageUsedLabels,
             max_width: $div.data('container-width')
-        },
+        }, testGptDisabled === null ? {} : {test_gpt_disabled: testGptDisabled}),
         traditional: true,
         dataType: 'json',
         statusCode: {
@@ -302,10 +332,10 @@ function loadAd(div, onComplete) {
                     patchAdfinityBlock19614Sizes(effectiveMaxWidth);
                 }
                 $div.append(data['body_html']);
-            },
-            404: () => {
-
             }
+        },
+        error: () => {
+            showGoogleFallback($div);
         },
         complete: () => {
             finish();

@@ -109,6 +109,12 @@ class LineItem(models.Model):
         default=False, blank=True,
         verbose_name="Do not display to users who ever payed for lessons"
     )
+    only_when_google_disabled = models.BooleanField(
+        default=False, blank=True,
+        verbose_name="Show only where Google ads are off",
+        help_text="For ad networks such as AdFinity and Yandex. Visitors who get Google ads "
+                  "will not see this campaign, so the place stays free for Google."
+    )
 
     def __str__(self):
         return self.name

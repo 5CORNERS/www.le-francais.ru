@@ -170,17 +170,22 @@ def include_30_block(context, stream_value, words_count):
 
 
 @register.inclusion_tag('tags/advert_body.html', takes_context=True)
-def page_advert_body(context, placement, page_type, gpt_disabled=None):
+def page_advert_body(context, placement, page_type, google_unit=None, google_sizes=None):
+    """With google_unit, our ad server comes first and Google fills the place when it has nothing to show."""
     try:
         snippet = PageLayoutAdvertisementSnippet.objects.filter(placement=placement, page_type=page_type).exclude(
             live=False).first()
-        if gpt_disabled is None:
-            gpt_disabled = context.get('is_gpt_disabled')
+        gpt_disabled = context.get('is_gpt_disabled')
+        own_ads_first = google_unit is not None
+        if gpt_disabled:
+            google_unit = None
         return dict(
             body=snippet.body,
             placement=placement,
             snippet=snippet,
-            gpt_disabled=gpt_disabled,
+            use_own_ads=gpt_disabled or own_ads_first,
+            google_unit=google_unit,
+            google_sizes=google_sizes,
             request=context.get('request'),
             utm_source=f"{snippet.name}:{context.get('request').path}"
         )
