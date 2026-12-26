@@ -1,0 +1,176 @@
+{% load static %}
+<link rel="stylesheet" type="text/css" href="{% static 'dictionary/css/verbs.css' %}">
+<div class="col-12">
+	<div id="dict-app" data-lesson-number="{{ lesson_number }}" data-packet-id="{{ packet_id }}" data-show-negative="{{ default_show_negative }}" data-translate-infinitives="{{ default_translate_infinitives }}">
+		<div class="row">
+			<div class="col">
+				<div style="">
+					<div>
+						<div id="flashcard-app">
+                            <div class="row">
+                                <div class="col-12">
+                                    <div id="verbList">
+                                        <p v-html="verbListHTML"></p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" v-if="hasParticipe">
+                                <div class="col mb-2 mt-2 pl-5 pr-5 d-flex justify-content-between">
+                                    <button type="button"
+                                            class="btn ml-2"
+                                            v-on:click="loadParticipeCards"
+                                            v-bind:class="{ 'btn-primary': !showParticipe, 'btn-outline-primary': showParticipe }"
+                                            :disabled="!showParticipe"
+                                    >Учим глаголы</button>
+                                    <button type="button"
+                                            class="btn mr-2"
+                                            v-on:click="loadParticipeCards"
+                                            v-bind:class="{ 'btn-primary': showParticipe, 'btn-outline-primary': !showParticipe }"
+                                            :disabled="showParticipe"
+                                    >Учим причастия</button>
+                                </div>
+                            </div>
+							<div class="row">
+								<div style="padding-right: 6px" class="col d-flex align-items-center justify-content-center next-step-block">
+									<span :class="[type == 0 ? 'active' : false]">Запоминаем</span>
+									<a class="d-flex justify-content-center flex-column align-items-center filled" v-on:click="toggleType()">
+										<div class="radial-progress-container" style="height: 66px; width: 66px;">
+											<div class="radial-progress-inner" style="width: 46px;">
+												<div>
+													<img src="{% static 'dictionary/img/next_step.svg' %}">
+													<img src="{% static 'dictionary/img/next_step_white.svg' %}" :class="[type == 1 ? 'rotated' : false]">
+												</div>
+											</div>
+										</div>
+									</a>
+									<span :class="[type == 1 ? 'active' : false]">Отрабатываем</span>
+								</div>
+							</div>
+							<div>
+								<div class="row">
+									<div class="col text-center">
+										<div class="word-card sex-none">
+											<div class="dummy-row">&nbsp;</div>
+											{% verbatim %}<span class="word-card-phrase">{{ getVerbOrForm() }}</span>{% endverbatim %}
+
+										  <br><br><br><br><br>
+
+										  <span class="play-button">
+                                            <img class="fa-spinner fa-pulse" v-if="loadingProgress < loadingProgressMax" src="{% static 'dictionary/img/spinner-solid.svg' %}">
+										  	<img v-else-if="pause" src="{% static 'dictionary/img/play.svg' %}" v-on:click="togglePause()">
+										  	<img v-else src="{% static 'dictionary/img/pause.svg' %}" v-on:click="togglePause()">
+										  </span>
+
+										  <br><br><br>
+											<div class="word-card-phrase">
+												{% verbatim %}<span v-if="card.flipped">{{ card.translation }}</span>{% endverbatim %}
+												<span v-else>&nbsp;</span>
+											</div>
+											<div class="dummy-row2">&nbsp;</div>
+										</div>
+									</div>
+								</div>
+								<div class="row">
+									<div class="col">
+										<div class="progress" id="learn-progress-bar" style="height: 8px;">
+											<div role="progressbar" class="progress-bar" :style="{'width': progress + '%'}"></div>
+										</div>
+									</div>
+								</div>
+                                <div class="row d-flex align-items-center mb-4">
+                                    <div class="col d-flex justify-content-between">
+                                        <button style="visibility: hidden"
+                                                {% comment %}v-on:click="playPreviousCard"{% endcomment %}
+                                                class="btn btn-info btn-nav"
+                                                type="button">
+                                          <img src="{% static 'dictionary/img/previous.svg' %}" />
+                                        </button>
+                                        <button
+                                                v-on:click="skipCard"
+                                                class="btn btn-info btn-nav"
+                                                type="button">
+                                          <img src="{% static 'dictionary/img/next.svg' %}" />
+                                        </button>
+                                    </div>
+                                </div>
+								<div class="row">
+                                    <div class="col">
+                                        <div class="input-group mt-2" v-if="!showParticipe">
+                                            <div type="checkbox" class="custom-control custom-checkbox">
+                                                <input id="showNegativeInput" type="checkbox"
+                                                       class="custom-control-input" v-model="showNegative">
+                                                <label class="custom-control-label" for="showNegativeInput">Показывать отрицания</label>
+                                            </div>
+                                        </div>
+                                        <div class="input-group mt-2" v-if="type === TYPE_LISTENING && !showParticipe">
+                                            <div type="checkbox" class="custom-control custom-checkbox">
+                                                <input id="translateInfinitivesInput" type="checkbox"
+                                                       class="custom-control-input" v-model="translateInfinitives">
+                                                <label class="custom-control-label" for="translateInfinitivesInput">Показывать перевод
+                                                    инфинитивов</label>
+                                            </div>
+                                        </div>
+                                        <div class="input-group mt-2">
+                                            <div type="checkbox" class="custom-control custom-checkbox">
+                                                <input id="iosModeInput" type="checkbox" class="custom-control-input" v-model="safeMode">
+                                                <label class="custom-control-label" for="iosModeInput">Устранение неполадок</label>
+                                            </div>
+                                        </div>
+                                        <div class="input-group mt-2" v-if="type === TYPE_CHECKING">
+                                            <div class="input-group-prepend">
+                                                <span class="input-group-text">Пауза на раздумье (задержка перед ответом):</span>
+                                            </div>
+                                            <select type="number" class="custom-select" aria-label="Пауза на раздумье (задержка перед ответом):"
+                                                    v-model="timeoutTranslation">
+                                                <option value="1">1 секунда</option>
+                                                <option value="2">2 секунды</option>
+                                                <option value="3">3 секунды</option>
+                                                <option value="4">4 секунды</option>
+                                                <option value="5" selected>5 секунд</option>
+                                            </select>
+                                        </div>
+                                        <div class="input-group mt-2{% if hide_load_more %} d-none{% endif %}" v-if="!showParticipe">
+                                            <div class="input-group-prepend">
+                                                <button class="btn btn-primary" :disabled="!isLoadMoreSelected() || moreVerbsLoaded" type="button" v-on:click="loadMoreCards"
+                                                >Добавить глаголы из:</button>
+                                            </div>
+                                            <select class="custom-select" :disabled="moreVerbsLoaded" v-model="loadMoreValue">
+                                                <option selected disabled value="0">Выберите кол-во предыдущих уроков</option>
+                                                <option v-for="option in loadMoreOptions" v-bind:value="option.loadMore" v-text="option.name"></option>
+                                            </select>
+                                        </div><br>
+                                    {% if not hide_load_more %}
+                                        <a class="mt-2" href="{% url 'dictionary:my_verbs' %}">Перейти в приложение Мои Глаголы</a>
+                                    {% endif %}
+                                    </div>
+                                </div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<script src="{% static "components/js/howler.js" %}"
+        type="text/javascript" async></script>
+<script src="{% static "components/js/vue.js" %}"
+        type="text/javascript" async></script>
+<script>
+    let ua = window.navigator.userAgent;
+    let iOS = !!ua.match(/iPad/i) || !!ua.match(/iPhone/i);
+    let webkit = !!ua.match(/WebKit/i);
+    let iOSSafari = iOS && webkit && !ua.match(/CriOS/i);
+    [
+        '{% static "dictionary/js/verbs.min.js" %}'
+    ].forEach(src => {
+        let script = document.createElement("script");
+        script.setAttribute("src", src);
+        script.setAttribute("type", "text/javascript");
+        script.setAttribute("async", "true");
+        script.setAttribute("id", "verbsScript");
+        script.setAttribute("data-safe-mode", iOSSafari.toString())
+        document.getElementsByTagName("head")[0].appendChild(script);
+    })
+
+</script>

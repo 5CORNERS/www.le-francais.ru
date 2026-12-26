@@ -18,6 +18,8 @@ function getPageId() {
 }
 
 function voice(src){
+    // The verb trainer cannot notice this sound by itself: the audio object is not in the document
+    document.dispatchEvent(new CustomEvent('verbs-trainer:pause'));
     let audio = new Audio(src);
     audio.play();
 }
