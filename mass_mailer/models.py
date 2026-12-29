@@ -61,9 +61,11 @@ class ChoiceArrayField(ArrayField):
 
 PROFILE_STATUS_OK = 'ok'
 PROFILE_STATUS_EMAIL_NOT_EXIST = 'not_exist'
+PROFILE_STATUS_COMPLAINED = 'complained'
 PROFILE_STATUS_CHOICES = [
 	(PROFILE_STATUS_OK, 'OK'),
-	(PROFILE_STATUS_EMAIL_NOT_EXIST, 'Email not exist')
+	(PROFILE_STATUS_EMAIL_NOT_EXIST, 'Email not exist'),
+	(PROFILE_STATUS_COMPLAINED, 'Spam complaint'),
 ]
 class Profile(models.Model):
 	TAG_DEFAULT = 0
@@ -1015,3 +1017,51 @@ class MessageLog(models.Model):
 
 	def __str__(self):
 		return f'{self.message}'
+
+
+from django.contrib.postgres.fields import JSONField as PostgresJSONField
+
+
+class SesFeedbackEvent(models.Model):
+	EVENT_COMPLAINT = 'complaint'
+	EVENT_BOUNCE_PERMANENT = 'bounce_permanent'
+	EVENT_BOUNCE_TRANSIENT = 'bounce_transient'
+	EVENT_CHOICES = [
+		(EVENT_COMPLAINT, 'Complaint'),
+		(EVENT_BOUNCE_PERMANENT, 'Permanent bounce'),
+		(EVENT_BOUNCE_TRANSIENT, 'Transient bounce'),
+	]
+
+	SOURCE_SNS = 'sns'
+	SOURCE_BACKFILL = 'backfill'
+	SOURCE_CHOICES = [
+		(SOURCE_SNS, 'SNS webhook'),
+		(SOURCE_BACKFILL, 'Backfill CLI'),
+	]
+
+	email = models.EmailField(db_index=True)
+	user = models.ForeignKey(
+		settings.AUTH_USER_MODEL,
+		on_delete=models.SET_NULL,
+		null=True,
+		blank=True,
+		related_name='ses_feedback_events',
+	)
+	event_type = models.CharField(max_length=32, choices=EVENT_CHOICES, db_index=True)
+	subtype = models.CharField(max_length=64, blank=True, default='')
+	source = models.CharField(max_length=16, choices=SOURCE_CHOICES, default=SOURCE_SNS)
+	sns_message_id = models.CharField(max_length=128, blank=True, default='', db_index=True)
+	ses_message_id = models.CharField(max_length=128, blank=True, default='')
+	feedback_id = models.CharField(max_length=128, blank=True, default='')
+	action_taken = models.BooleanField(default=True)
+	details = PostgresJSONField(default=dict, blank=True)
+	created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+	class Meta:
+		ordering = ['-created_at']
+		verbose_name = 'SES feedback event'
+		verbose_name_plural = 'SES feedback events'
+
+	def __str__(self):
+		return '{} [{}] ({})'.format(self.email, self.event_type, self.source)
+
