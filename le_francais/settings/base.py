@@ -386,6 +386,11 @@ AWS_SES_REGION_ENDPOINT = 'email.eu-west-1.amazonaws.com'
 
 AWS_SES_ACCESS_KEY_ID = os.getenv('AWS_SES_ACCESS_KEY_ID') or AWS_ACCESS_KEY_ID
 AWS_SES_SECRET_ACCESS_KEY = os.getenv('AWS_SES_SECRET_ACCESS_KEY') or AWS_SECRET_ACCESS_KEY
+AWS_SES_SNS_TOPIC_ARNS = [
+    arn.strip()
+    for arn in os.getenv('AWS_SES_SNS_TOPIC_ARNS', '').split(',')
+    if arn.strip()
+]
 
 
 MASS_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
