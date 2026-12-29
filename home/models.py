@@ -256,21 +256,13 @@ class PageLayoutAdvertisementSnippet(models.Model):
 
 
 def is_nav_root(page: Page) -> bool:
-    if isinstance(page, PageWithSidebar) and page.is_nav_root:
-        return True
-    if isinstance(page, LessonPage) and page.is_nav_root:
-        return True
-    else:
-        return False
+    from home.nav_trees import is_nav_root as _is_nav_root
+    return _is_nav_root(page)
 
 
 def get_nav_root(page: Page) -> Page:
-    current_page = page
-    while not is_nav_root(current_page):
-        if current_page.get_parent() is None:
-            break
-        current_page = current_page.get_parent().specific
-    return current_page
+    from home.nav_trees import get_nav_root as _get_nav_root
+    return _get_nav_root(page)
 
 
 class IndexPage(Page):

@@ -288,15 +288,8 @@ def get_navigation_object_from_page(root, current_page) -> dict:
     return page_object
 
 def get_nav_tree(root, current_page):
-    if root.show_in_menus:
-        nav_items = [get_navigation_object_from_page(root, current_page)]
-    else:
-        navigation_object = get_navigation_object_from_page(root, current_page)
-        if 'nodes' in navigation_object:
-            nav_items = navigation_object["nodes"]
-        else:
-            nav_items = []
-    return nav_items
+    from home.nav_trees import get_nav_tree as _get_nav_tree
+    return _get_nav_tree(root, current_page)
 
 def parse_tab_delimited_srt_file(file):
     from csv import DictReader, excel_tab

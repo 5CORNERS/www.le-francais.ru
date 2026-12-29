@@ -1,40 +1,18 @@
+# -*- coding: utf-8 -*-
 from django.core.management import BaseCommand
-from wagtail.core.models import Page
 
-from home.models import PageWithSidebar, LessonPage, ArticlePage, PodcastPage
-from home.utils import get_nav_tree
+from home.nav_trees import get_nav_root, is_nav_root, rebuild_nav_trees
 
-def is_nav_root(page: Page) -> bool:
-	if isinstance(page, Page):
-		page = page.specific
-	if isinstance(page, PageWithSidebar) and page.is_nav_root:
-		return True
-	elif isinstance(page, LessonPage) and page.is_nav_root:
-		return True
-	elif isinstance(page, ArticlePage) and page.is_nav_root:
-		return True
-	elif isinstance(page, PodcastPage):
-		return False
-	else:
-		return False
-
-
-def get_nav_root(page: Page) -> Page:
-    current_page = page
-    while not is_nav_root(current_page):
-        if current_page.get_parent() is None:
-            break
-        current_page = current_page.get_parent().specific
-    return current_page
 
 class Command(BaseCommand):
-	def handle(self, *args, **options):
-		for page in Page.objects.all().order_by('-last_published_at'):
-			print(page.title)
-			root = get_nav_root(page)
-			page_tree = page.nav_tree
-			page_tree.tree = get_nav_tree(
-				root = root,
-				current_page=page
-			)
-			page_tree.save()
+    help = 'Rebuild cached WagtailPageNavTree navigation trees for all pages.'
+
+    def handle(self, *args, **options):
+        stats = rebuild_nav_trees()
+        if options.get('verbosity', 1) >= 1:
+            self.stdout.write(
+                'Rebuilt nav trees for {total} pages '
+                '({created} created, {updated} updated, {unchanged} unchanged).'.format(
+                    **stats
+                )
+            )
