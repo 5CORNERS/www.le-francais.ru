@@ -386,6 +386,11 @@ AWS_SES_REGION_ENDPOINT = 'email.eu-west-1.amazonaws.com'
 
 AWS_SES_ACCESS_KEY_ID = os.getenv('AWS_SES_ACCESS_KEY_ID') or AWS_ACCESS_KEY_ID
 AWS_SES_SECRET_ACCESS_KEY = os.getenv('AWS_SES_SECRET_ACCESS_KEY') or AWS_SECRET_ACCESS_KEY
+AWS_SES_SNS_TOPIC_ARNS = [
+    arn.strip()
+    for arn in os.getenv('AWS_SES_SNS_TOPIC_ARNS', '').split(',')
+    if arn.strip()
+]
 
 
 MASS_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -555,6 +560,7 @@ SOCIAL_AUTH_ALLOWED_REDIRECT_HOSTS = [
 COMMENTS_APP = 'django_comments_xtd'
 COMMENTS_XTD_MAX_THREAD_LEVEL = 999
 COMMENTS_XTD_CONFIRM_EMAIL = True
+COMMENTS_XTD_FORM_CLASS = 'home.comment_forms.CaptchaXtdCommentForm'
 COMMENTS_XTD_APP_MODEL_OPTIONS = {
     'default': {
         'who_can_post': 'all',

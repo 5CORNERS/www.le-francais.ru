@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 # Register your models here.
-from mass_mailer.models import Message, EmailSettings, UsersFilter, Profile, MessageLog
+from mass_mailer.models import Message, EmailSettings, UsersFilter, Profile, MessageLog, SesFeedbackEvent
 from django.contrib.admin import DateFieldListFilter
 
 def send(modeladmin, request, qs):
@@ -40,3 +40,21 @@ class MessageLogAdmin(admin.ModelAdmin):
 	list_filter = ['message', ('sent_datetime', DateFieldListFilter), 'result']
 	search_fields = ['message__name', 'recipient__username', 'recipient__email']
 	pass
+
+
+@admin.register(SesFeedbackEvent)
+class SesFeedbackEventAdmin(admin.ModelAdmin):
+	list_display = ['created_at', 'email', 'user', 'event_type', 'subtype', 'source', 'action_taken']
+	list_filter = ['event_type', 'source', 'action_taken', ('created_at', DateFieldListFilter)]
+	search_fields = ['email', 'user__username', 'sns_message_id', 'ses_message_id', 'feedback_id']
+	readonly_fields = [
+		'created_at', 'email', 'user', 'event_type', 'subtype', 'source',
+		'sns_message_id', 'ses_message_id', 'feedback_id', 'action_taken', 'details',
+	]
+
+	def has_add_permission(self, request):
+		return False
+
+	def has_delete_permission(self, request, obj=None):
+		return False
+
