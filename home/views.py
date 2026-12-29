@@ -156,16 +156,13 @@ def get_nav_data(request):
 
     page_tree = WagtailPageNavTree.objects.filter(page=page).first()
     if page_tree is None or not page_tree.tree:
-        try:
-            root = Page.objects.get(id=root_id)
-        except Page.DoesNotExist:
+        if not Page.objects.filter(id=root_id).exists():
             return HttpResponseNotFound("Root page not found")
+        from home.nav_trees import build_nav_tree_for_page
+
         if page_tree is None:
             page_tree = page.nav_tree
-        page_tree.tree = get_nav_tree(
-            root=root,
-            current_page=page
-        )
+        page_tree.tree = build_nav_tree_for_page(page)
         page_tree.save()
     return HttpResponse(content=json.dumps(page_tree.tree))
 

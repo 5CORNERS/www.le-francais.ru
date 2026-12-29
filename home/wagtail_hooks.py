@@ -138,3 +138,11 @@ def register_greenhighlight_feature(features):
     }
 
     features.register_converter_rule('contentstate', feature_name, db_conversion)
+
+
+@hooks.register('after_copy_page')
+def rebuild_nav_trees_after_copy(request, page, new_page):
+    if new_page.live and new_page.show_in_menus:
+        from home.nav_trees import schedule_nav_trees_rebuild
+
+        schedule_nav_trees_rebuild()
