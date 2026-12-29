@@ -82,6 +82,10 @@ class SesSnsWebhookTests(TestCase):
             'http://sns.eu-west-1.amazonaws.com/SimpleNotificationService-1.pem',
             'https://sns.eu-west-1.amazonaws.com.evil.org/SimpleNotificationService-1.pem',
             'https://sns.eu-west-1.amazonaws.com/not-a-pem.txt',
+            'https://evil.example\\@sns.eu-west-1.amazonaws.com/cert.pem',
+            'https://user:pass@sns.eu-west-1.amazonaws.com/cert.pem',
+            'https://sns.eu-west-1.amazonaws.com:8443/cert.pem',
+            'https://sns.eu-west-1.amazonaws.com\n/cert.pem',
         ):
             self.assertFalse(ses_webhook.is_trusted_sns_cert_url(bad_url), bad_url)
 
@@ -118,7 +122,37 @@ class SesSnsWebhookTests(TestCase):
             )
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(mock_get.call_count, 2)
-            self.assertEqual(mock_get.call_args_list[1][0][0], sub_url)
+            self.assertEqual(
+                mock_get.call_args_list[0],
+                ((self.CERT_URL,), {'timeout': 5, 'allow_redirects': False}),
+            )
+            self.assertEqual(
+                mock_get.call_args_list[1],
+                ((sub_url,), {'timeout': 10, 'allow_redirects': False}),
+            )
+
+    def test_subscription_confirmation_returns_400_on_non_2xx_status(self):
+        sub_url = 'https://sns.eu-west-1.amazonaws.com/?Action=ConfirmSubscription&Token=abc'
+        env = self._sign_envelope({
+            'Type': 'SubscriptionConfirmation',
+            'Token': 'abc',
+            'Message': 'Confirm subscription',
+            'SubscribeURL': sub_url,
+        })
+        with patch('mass_mailer.ses_webhook.requests.get') as mock_get:
+            confirm_resp = MagicMock(status_code=500)
+            mock_get.side_effect = [self._mock_cert_response(), confirm_resp]
+            resp = self.client.post(
+                '/ses/event-webhook/',
+                data=json.dumps(env),
+                content_type='application/json',
+            )
+            self.assertEqual(resp.status_code, 400)
+            self.assertEqual(mock_get.call_count, 2)
+            self.assertEqual(
+                mock_get.call_args_list[1],
+                ((sub_url,), {'timeout': 10, 'allow_redirects': False}),
+            )
 
     def test_identity_complaint_without_subject_and_configset_complaint_with_subject(self):
         # 1) Identity notification (`notificationType`, no Subject key, SHA1 SignatureVersion 1)

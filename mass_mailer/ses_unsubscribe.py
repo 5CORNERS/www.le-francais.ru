@@ -70,9 +70,14 @@ def preview_unsubscribe_email(raw_email):
     users = list(User.objects.filter(email__iexact=email))
     pybb_enabled = 0
     prefs_enabled = 0
+    pybb_profile_model = pybb_util.get_pybb_profile_model()
     for user in users:
-        pybb_prof = pybb_util.get_pybb_profile(user)
-        if getattr(pybb_prof, 'receive_emails', True) or getattr(pybb_prof, 'autosubscribe', False):
+        pybb_prof = pybb_profile_model.objects.filter(user=user).first()
+        if (
+            pybb_prof is None
+            or getattr(pybb_prof, 'receive_emails', True)
+            or getattr(pybb_prof, 'autosubscribe', False)
+        ):
             pybb_enabled += 1
         pref = ForumUserPreference.objects.filter(user=user).first()
         if pref is None or pref.email_on_reply:

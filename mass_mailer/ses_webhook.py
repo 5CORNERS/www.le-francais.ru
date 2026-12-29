@@ -26,7 +26,7 @@ from mass_mailer.ses_unsubscribe import normalize_email_address, unsubscribe_ema
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
-_SNS_HOST_RE = re.compile(r'^sns\.[a-z0-9-]+\.amazonaws\.com$')
+_SNS_HOST_RE = re.compile(r'^sns\.[a-z0-9-]+\.amazonaws\.com\Z')
 _CERT_CACHE = collections.OrderedDict()
 _CERT_CACHE_MAX = 32
 
@@ -34,11 +34,23 @@ _CERT_CACHE_MAX = 32
 def is_trusted_sns_url(url):
     if not url or not isinstance(url, str):
         return False
+    if any(ord(c) <= 32 or c == '\\' for c in url):
+        return False
     parsed = urlparse(url)
     if parsed.scheme != 'https':
         return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if port not in (None, 443):
+        return False
     host = (parsed.hostname or '').lower()
-    return bool(_SNS_HOST_RE.match(host))
+    if not _SNS_HOST_RE.match(host):
+        return False
+    return (parsed.netloc or '').lower() in (host, host + ':443')
 
 
 def is_trusted_sns_cert_url(url):
@@ -77,7 +89,7 @@ def _load_signing_certificate(cert_url):
         return _CERT_CACHE[cert_url]
 
     try:
-        resp = requests.get(cert_url, timeout=5)
+        resp = requests.get(cert_url, timeout=5, allow_redirects=False)
     except requests.RequestException as exc:
         logger.warning('Failed to fetch SNS signing certificate %s: %s', cert_url, exc)
         return None
@@ -166,10 +178,17 @@ class SesSnsWebhookView(View):
             if not is_trusted_sns_url(sub_url):
                 return HttpResponseBadRequest('Untrusted SubscribeURL.')
             try:
-                requests.get(sub_url, timeout=10)
+                resp = requests.get(sub_url, timeout=10, allow_redirects=False)
             except requests.RequestException as exc:
                 logger.error('Failed to confirm SNS subscription: %s', exc)
                 return HttpResponseBadRequest('Subscription confirmation failed.')
+            if not (200 <= resp.status_code < 300):
+                logger.warning(
+                    'SNS subscription confirmation HTTP %s for TopicArn=%s',
+                    resp.status_code,
+                    topic_arn,
+                )
+                return HttpResponseBadRequest('Failed to confirm SNS subscription')
             return HttpResponse('OK')
 
         if msg_type == 'Notification':

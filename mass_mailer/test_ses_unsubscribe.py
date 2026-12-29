@@ -175,3 +175,14 @@ class UnsubscribeEmailServiceTests(TestCase):
         self.assertEqual(summary['comment_followups'], 1)
         self.assertEqual(self.topic.subscribers.filter(pk=self.user.pk).count(), 1)
         self.assertEqual(SesFeedbackEvent.objects.count(), 0)
+
+    def test_preview_unsubscribe_does_not_create_missing_pybb_profile(self):
+        pybb_profile_model = pybb_util.get_pybb_profile_model()
+        pybb_profile_model.objects.filter(user=self.user).delete()
+        self.assertFalse(pybb_profile_model.objects.filter(user=self.user).exists())
+
+        summary = preview_unsubscribe_email('subuser@example.com')
+
+        self.assertEqual(summary['users_matched'], 1)
+        self.assertEqual(summary['pybb_profiles_enabled'], 1)
+        self.assertFalse(pybb_profile_model.objects.filter(user=self.user).exists())
