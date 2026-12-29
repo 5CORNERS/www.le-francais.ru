@@ -16,6 +16,7 @@ from conjugation.views import coverbe_push
 from custom_user.views import logout_view
 from forum.sitemap_generator import ForumSitemap, TopicSitemap
 # from custom_user.forms import MyCustomUserForm
+from home.comment_views import CommentCreateWithCaptcha, post_comment_with_captcha
 from home.forms import AORProfileForm
 from home.urls import site_import_urls, api_urls, payment_urls, coffee_urls, \
     activate_urls, meta_urls, service_urls, urlpatterns as home_urls, \
@@ -88,6 +89,9 @@ urlpatterns = [
     url(r'^accounts/username/change/$', change_username, name='account_change_username'),
     url(r'^accounts/username/change_new/$', change_username, name='account_change_username'),
 
+    url(r'^captcha/', include('captcha.urls')),
+    url(r'^comments/post/$', post_comment_with_captcha, name='comments-post-comment'),
+    url(r'^comments/api/comment/$', CommentCreateWithCaptcha.as_view(), name='comments-xtd-api-create'),
     url(r'^comments/', include('django_comments_xtd.urls')),
 
     url(r'^forum/profile/edit/$', ProfileEditView.as_view(form_class=AORProfileForm), name='pybb:edit_profile'),

@@ -560,6 +560,7 @@ SOCIAL_AUTH_ALLOWED_REDIRECT_HOSTS = [
 COMMENTS_APP = 'django_comments_xtd'
 COMMENTS_XTD_MAX_THREAD_LEVEL = 999
 COMMENTS_XTD_CONFIRM_EMAIL = True
+COMMENTS_XTD_FORM_CLASS = 'home.comment_forms.CaptchaXtdCommentForm'
 COMMENTS_XTD_APP_MODEL_OPTIONS = {
     'default': {
         'who_can_post': 'all',
