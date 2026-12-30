@@ -1,6 +1,6 @@
 from django.core.management import BaseCommand, CommandError
 
-from le_francais_dictionary.corrections import QUEUE_COLUMNS, CorrectionFileError, read_table
+from le_francais_dictionary.corrections import QUEUE_COLUMNS, CorrectionFileError, read_table, use_utf8_output
 from le_francais_dictionary.models import UnifiedWord, Word, WordTranslation
 from le_francais_dictionary.recordings import build_index, find_recording, upload_recording
 
@@ -20,6 +20,7 @@ class Command(BaseCommand):
         parser.add_argument('--recordings', help='Folder with Shtooka recordings, for French')
 
     def handle(self, *args, **options):
+        use_utf8_output()
         try:
             rows = read_table(options['queue'], QUEUE_COLUMNS)
             index = build_index(options['recordings']) if options['recordings'] else {}

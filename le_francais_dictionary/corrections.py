@@ -1,6 +1,7 @@
 """Corrects dictionary cards from a reviewed CSV file and lists the cards to voice again."""
 import csv
 import io
+import sys
 from collections import OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, unquote
@@ -10,6 +11,7 @@ from django.core import serializers
 from django.db import transaction
 from mutagen import MutagenError
 from mutagen.easyid3 import EasyID3
+from urllib3.exceptions import HTTPError
 
 from le_francais_dictionary.consts import GENRE_CHOICES, PARTOFSPEECH_CHOICES
 from le_francais_dictionary.models import UnifiedWord, Word, WordTranslation
@@ -41,6 +43,13 @@ class Plan(object):
         self.not_found = []
         self.problems = []
         self.cards = set()
+
+
+def use_utf8_output():
+    """Windows uses an old code page for redirected output, and Russian text would stop the command."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
 
 
 def read_table(path, columns):
@@ -82,13 +91,11 @@ def _invalid(new):
     return ''
 
 
-def plan_corrections(rows, lock=False):
+def plan_corrections(rows):
     """Match the rows with the cards by content. Nothing is saved."""
     plan = Plan()
     cards = WordTranslation.objects.filter(
         word__cross_site_id__isnull=True, word__is_archived=False).select_related('word').order_by('pk')
-    if lock:
-        cards = cards.select_for_update()
     by_content = defaultdict(list)
     for translation in cards:
         word = translation.word
@@ -178,10 +185,10 @@ def _plan_groups(plan):
                 new = wanted.pop()
                 if new != current:
                     values[name] = new
-            elif current not in {new for _, new in pairs}:
+            elif wanted or current not in {new for _, new in pairs}:
                 plan.problems.append('group {}, "{}": {}, the text of the group is left as it is'.format(
                     unified.group_id, current,
-                    'cards were corrected differently' if wanted else 'differs from its cards'))
+                    'its cards now have different texts' if wanted else 'differs from its cards'))
         if values:
             plan.groups[unified] = values
 
@@ -197,7 +204,7 @@ def read_audio_tags(url):
             tags = EasyID3(io.BytesIO(response.raw.read(TAG_BYTES)))
         finally:
             response.close()
-    except (requests.RequestException, MutagenError, OSError, EOFError, ValueError):
+    except (requests.RequestException, HTTPError, MutagenError, OSError, EOFError, ValueError):
         return {}
     return {name: tags[name][0] for name in ('artist', 'album') if tags.get(name)}
 
@@ -220,7 +227,8 @@ def write_queue(file, queue, voices):
 def apply_corrections(rows, backup, queue, voices):
     """Save the corrections. Both files are written before anything is committed."""
     with transaction.atomic():
-        plan = plan_corrections(rows, lock=True)
+        # No row locks: they would block students' answers, which refer to the cards.
+        plan = plan_corrections(rows)
         changes = [(item, values) for part in (plan.words, plan.translations, plan.groups)
                    for item, values in part.items()]
         # The planned objects still hold the old values.
@@ -229,5 +237,7 @@ def apply_corrections(rows, backup, queue, voices):
         write_queue(queue, plan.queue, voices)
         queue.flush()
         for item, values in changes:
-            type(item).objects.filter(pk=item.pk).update(**values)
+            unchanged = {name: getattr(item, name) for name in values}
+            if type(item).objects.filter(pk=item.pk, **unchanged).update(**values) != 1:
+                raise CorrectionFileError('"{}" was edited at the same moment, try again'.format(item))
     return plan

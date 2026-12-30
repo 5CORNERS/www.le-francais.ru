@@ -1,3 +1,4 @@
+import io
 import os
 from io import StringIO
 from unittest.mock import patch
@@ -229,6 +230,17 @@ class RevoiceQueueTests(FolderTestCase):
         cards = [self.card('une série') for _ in range(2)]
         self.run_command(self.queue(*cards), apply=True)
         self.assertEqual(len({self.url(card) for card in cards} | {FILES + 'old.mp3'}), 3)
+
+    def test_redirected_output_on_windows(self):
+        card = self.card('un chat')
+        rows = self.queue(card, language='ru', translation_id=card.wordtranslation_set.get().pk,
+                          new_text='перевод', old_url=FILES + 'old-ru.mp3')
+        path = self.write_csv('queue.csv', QUEUE_COLUMNS, rows)
+        raw = io.BytesIO()
+        with patch('sys.stdout', io.TextIOWrapper(raw, encoding='cp1252')) as stdout:
+            call_command('dictionary_revoice_queue', path, apply=True)
+            stdout.flush()
+            self.assertIn('voiced 1', raw.getvalue().decode('utf-8'))
 
     def test_unreadable_queue(self):
         path = self.write_csv('bad.csv', ['id'], [{'id': 1}])

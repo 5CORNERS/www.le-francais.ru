@@ -1,14 +1,19 @@
 import csv
+import io
 import json
 import os
 import tempfile
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.core.management import CommandError, call_command
-from django.test import TestCase
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
+from urllib3.exceptions import ProtocolError, ReadTimeoutError
 
-from le_francais_dictionary.corrections import QUEUE_COLUMNS
+from le_francais_dictionary import corrections
+from le_francais_dictionary.corrections import QUEUE_COLUMNS, read_audio_tags
 from le_francais_dictionary.models import UnifiedWord, Word, WordGroup, WordTranslation
 from polly.models import PollyTask
 from yandex_speechkit.models import YandexSpeechKitTask
@@ -158,6 +163,48 @@ class ApplyCorrectionsTests(FolderTestCase):
         self.assertEqual(unified.word, 'le tour')
         self.assertIn('group {}'.format(group.pk), output)
 
+    def test_group_with_a_card_that_stays_is_reported(self):
+        group = WordGroup.objects.create()
+        unified = UnifiedWord.objects.create(group=group, definition_num=1, word='la lanterne', translation='фонарь')
+        make_card('la lanterne', 'фонарь', group=group, definition_num=1)
+        make_card('la lanterne', 'светильник', group=group, definition_num=1)
+        output = self.apply(make_row('la lanterne', 'фонарь', word='une lanterne'))
+        unified.refresh_from_db()
+        self.assertEqual(unified.word, 'la lanterne')
+        self.assertIn('problems 1', output)
+        self.assertIn('group {}'.format(group.pk), output)
+
+    def test_cards_are_not_locked(self):
+        """FOR UPDATE would block students' answers, which refer to the cards."""
+        make_card('la série', 'сериал')
+        with CaptureQueriesContext(connection) as queries:
+            self.apply(make_row('la série', 'сериал', word='une série'))
+        self.assertFalse([query['sql'] for query in queries if 'FOR UPDATE' in query['sql']])
+
+    def test_card_edited_at_the_same_moment_stops_everything(self):
+        first, second = make_card('la série', 'сериал'), make_card('le bois', 'дерево')
+        original = corrections.write_queue
+
+        def edit_meanwhile(*args):
+            Word.objects.filter(pk=second.pk).update(word='le bois (édité)')
+            original(*args)
+
+        with patch.object(corrections, 'write_queue', edit_meanwhile), self.assertRaises(CommandError):
+            self.apply(make_row('la série', 'сериал', word='une série'),
+                       make_row('le bois', 'дерево', word='un bois'))
+        first.refresh_from_db()
+        self.assertEqual(first.word, 'la série')
+        self.assertEqual(os.listdir(self.folder), ['fixes.csv'])
+
+    def test_redirected_output_on_windows(self):
+        make_card('la série', 'сериал')
+        path = self.write_csv('fixes.csv', COLUMNS, [make_row('жук', 'сериал', word='x')])
+        raw = io.BytesIO()
+        with patch('sys.stdout', io.TextIOWrapper(raw, encoding='cp1252')) as stdout:
+            call_command('dictionary_apply_corrections', path)
+            stdout.flush()
+            self.assertIn('жук', raw.getvalue().decode('utf-8'))
+
     def test_queue_has_only_cards_to_voice(self):
         card = make_card('la série', 'сериал', _polly_url='https://files.le-francais.ru/a.mp3')
         quiet = make_card('fier (ère)', 'гордый', 'adj', _polly_url='https://files.le-francais.ru/b.mp3')
@@ -231,6 +278,15 @@ class ApplyCorrectionsTests(FolderTestCase):
         self.assertEqual(QUEUE_COLUMNS, (
             'word_id', 'translation_id', 'language', 'old_text', 'new_text', 'part_of_speech', 'genre',
             'old_url', 'old_voice', 'old_engine'))
+
+
+class ReadTagsTests(SimpleTestCase):
+    def test_broken_downloads_give_no_tags(self):
+        for error in (ReadTimeoutError(None, None, 'slow'), ProtocolError('cut'), OSError()):
+            response = Mock()
+            response.raw.read.side_effect = error
+            with self.subTest(error=error), patch('requests.get', return_value=response):
+                self.assertEqual(read_audio_tags('https://files.le-francais.ru/a.mp3'), {})
 
 
 class NewRussianAudioTests(TestCase):

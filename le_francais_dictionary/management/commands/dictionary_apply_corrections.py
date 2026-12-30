@@ -1,9 +1,11 @@
-import contextlib
+import os
+from contextlib import ExitStack
 
 from django.core.management import BaseCommand, CommandError
 
 from le_francais_dictionary.corrections import (
-    REQUIRED_COLUMNS, CorrectionFileError, apply_corrections, plan_corrections, read_table, read_voices)
+    REQUIRED_COLUMNS, CorrectionFileError, apply_corrections, plan_corrections, read_table, read_voices,
+    use_utf8_output)
 
 
 class Command(BaseCommand):
@@ -20,6 +22,7 @@ class Command(BaseCommand):
         parser.add_argument('--queue', help='New CSV file for dictionary_revoice_queue')
 
     def handle(self, *args, **options):
+        use_utf8_output()
         try:
             rows = read_table(options['csv'], REQUIRED_COLUMNS)
         except CorrectionFileError as error:
@@ -32,13 +35,21 @@ class Command(BaseCommand):
             raise CommandError('--apply needs --backup and --queue')
         # Before the transaction, as it takes a while
         voices = read_voices(plan_corrections(rows).queue)
-        with contextlib.ExitStack() as stack:
-            try:
+        created = []
+        try:
+            with ExitStack() as stack:
                 backup = stack.enter_context(open(options['backup'], 'x', encoding='utf-8'))
+                created.append(options['backup'])
                 queue = stack.enter_context(open(options['queue'], 'x', encoding='utf-8-sig', newline=''))
-            except OSError as error:
+                created.append(options['queue'])
+                plan = apply_corrections(rows, backup, queue, voices)
+        except Exception as error:
+            # The files describe changes that were rolled back.
+            for path in created:
+                os.remove(path)
+            if isinstance(error, (OSError, CorrectionFileError)):
                 raise CommandError('Nothing was saved: {}'.format(error))
-            plan = apply_corrections(rows, backup, queue, voices)
+            raise
         self.report(plan)
         self.stdout.write('Done')
 
