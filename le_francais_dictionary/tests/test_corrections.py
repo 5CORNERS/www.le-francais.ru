@@ -102,6 +102,24 @@ class ApplyCorrectionsTests(FolderTestCase):
         card.refresh_from_db()
         self.assertEqual((card.part_of_speech, card.genre), ('phrase', None))
 
+    def test_unknown_codes_count_as_missing(self):
+        """The CSV was made from the course site, whose import drops codes such as "m(pl)"."""
+        plural = make_card('les médias', 'СМИ', genre='m(pl)')
+        spaced = make_card('rattaché', 'связанный c', part_of_speech=' adj')
+        rows = (make_row('les médias', 'СМИ', 'nom', '', genre='m'),
+                make_row('rattaché', 'связанный c', 'adj', 'm', translation='связанный с'))
+        self.assertIn('rows matched 2', self.apply(*rows))
+        plural.refresh_from_db()
+        self.assertEqual(plural.genre, 'm')
+        self.assertEqual(spaced.wordtranslation_set.get().translation, 'связанный с')
+        self.assertIn('already corrected 2', self.apply(*rows))
+
+    def test_only_what_the_file_changes_is_saved(self):
+        card = make_card('les média', 'СМИ', genre='m(pl)')
+        self.apply(make_row('les média', 'СМИ', 'nom', '', word='les médias'))
+        card.refresh_from_db()
+        self.assertEqual((card.word, card.genre), ('les médias', 'm(pl)'))
+
     def test_second_run_changes_nothing(self):
         make_card('la série', 'сериал')
         row = make_row('la série', 'сериал', word='une série', revoice='word')

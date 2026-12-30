@@ -56,8 +56,18 @@ def read_table(path, columns):
         raise CorrectionFileError('{}: {}'.format(path, error))
 
 
+def _code(value, choices):
+    """The code, or '' for one that is not among the choices.
+
+    Old cards have codes such as "m(pl)" and "-". The course site drops them, and the CSV was made from its data.
+    """
+    value = (value or '').strip()
+    return value if value in dict(choices) else ''
+
+
 def _key(word, translation, part_of_speech, genre):
-    return word.strip(), translation.strip(), part_of_speech or '', genre or ''
+    return (word.strip(), translation.strip(),
+            _code(part_of_speech, PARTOFSPEECH_CHOICES), _code(genre, GENRE_CHOICES))
 
 
 def _invalid(new):
@@ -110,7 +120,7 @@ def plan_corrections(rows, lock=False):
 def _plan_card(plan, row, new, translation, label):
     word = translation.word
     word_values = {
-        name: new[name] or None for name in ('part_of_speech', 'genre') if (getattr(word, name) or '') != new[name]}
+        name: new[name] or None for name in ('part_of_speech', 'genre') if row['old_' + name] != new[name]}
     if word.word.strip() != new['word']:
         # The markup holds the old text and would be spoken instead of the new one.
         word_values.update(word=new['word'], word_ssml=None, word_string=None)
