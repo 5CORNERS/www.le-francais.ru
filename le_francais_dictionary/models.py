@@ -889,7 +889,10 @@ class WordTranslation(models.Model):
             )
 
         self.yandex_task = result_task
-        self.save(update_fields=['yandex_task'])
+        # polly_url prefers these two, so the old audio would keep playing
+        self._polly_url = None
+        self.polly = None
+        self.save(update_fields=['yandex_task', '_polly_url', 'polly'])
 
     def create_polly_task(self):
         text = format_text2speech(self.translation)
@@ -955,8 +958,8 @@ class WordTranslation(models.Model):
                     if voiced:
                         return self
         shtooka_url = None
-        if not ('<speak>' in self.translations_ssml
-                and 'gender=' in self.translations_ssml):
+        if not ('<speak>' in ssml
+                and 'gender=' in ssml):
             shtooka_url = shtooka_by_title_in_path(
                 title=remove_parenthesis(self.translation),
                 ftp_path=FTP_FR_WORDS_PATH,
