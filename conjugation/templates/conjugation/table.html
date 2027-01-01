@@ -7,6 +7,11 @@
 {% load ads %}
 {% block title %}{% include 'conjugation/conjugation_title.html' %}{% endblock %}
 {% block description %}{% include 'conjugation/conjugation_descritpion.html' %}{% endblock %}
+{% block og_title %}{% include 'conjugation/conjugation_title.html' %}{% endblock %}
+{% block og_description %}{% include 'conjugation/conjugation_descritpion.html' %}{% endblock %}
+{% block structured_data %}{{ block.super }}
+    <script type="application/ld+json">{{ schema_json }}</script>
+{% endblock %}
 
 {% block head_advertisments %}
     {% if not is_gpt_disabled %}
@@ -208,6 +213,9 @@
                     {% conjugation_advertisement_body 'conjugations_table_sidebar_bot' %}
                 {% endif %}
             </div>
+            <div class="other-forms-mobile d-lg-none mb-4">
+                {% include 'conjugation/other_forms.html' %}
+            </div>
             <div class="feedback_mobile">
                 {% conjugation_advertisement_body 'conjugations_mobile_bottom' %}
                 {% include 'conjugation/feedback.html' %}
@@ -221,6 +229,7 @@
                 {% include 'conjugation/regle.html' with text=v.regle.text_rus infinitive=v.infinitive employs=v.employs mobile=False %}
             </div>
             {% include "conjugation/translation.html" %}
+            {% include 'conjugation/other_forms.html' %}
             <div class="novichkam">
                 {% include 'conjugation/novichkam.html' %}
             </div>

@@ -19,7 +19,9 @@ from conjugation.models import Verb, PollyAudio, Translation, \
 	FrTag, RuTag
 from polly.models import PollyTask
 from .consts import *
+from .form_text import form_suffix
 from .forms import SwitchesForm
+from .schema import verb_page_schema
 from polly.const import *
 from .table import Table, Tense
 from .utils import search_verbs, switch_keyboard_layout, \
@@ -306,7 +308,7 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 				'table': table,
 				'verb': verb
 			})
-		return render(request, 'conjugation/table.html', {
+		context = {
 			'v': verb,
 			'coverbe_article_json': coverbe.json_for_script(coverbe.article_for_page(verb.infinitive))
 				if settings.COVERBE_LOCAL_ARTICLES else None,
@@ -322,6 +324,10 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 			'passive':bool(passive),
 			'negative':bool(negative),
 			'pronoun':bool(pronoun),
+			'form_suffix': form_suffix(
+				reflexive_only=verb.reflexive_only, passive=bool(passive), reflexive=reflexive,
+				pronoun=bool(pronoun), negative=bool(negative), question=bool(question), feminine=feminin),
+			'other_forms': [form for form in verb.single_forms() if form.url != request.path],
 			'switches_form': SwitchesForm(initial={
 				'infinitive': verb.infinitive_no_accents,
 				'negative': bool(negative),
@@ -334,7 +340,9 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 				'pronoun': pronoun,
 			}),
 			'badges': badges,
-		})
+		}
+		context['schema_json'] = coverbe.json_for_script(verb_page_schema(request, context))
+		return render(request, 'conjugation/table.html', context)
 
 
 def get_autocomplete_list(request):

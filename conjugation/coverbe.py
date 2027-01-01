@@ -40,20 +40,31 @@ def parse_as_of(value):
     return parsed.astimezone(timezone.utc)
 
 
+def _content(payload):
+    return None if payload is None else json.loads(payload)
+
+
 def store_article(verb, article, as_of):
     """Store an article, or its deletion (None), unless we hold a newer one."""
     verb = normalize_verb(verb)
     payload = None if article is None else json.dumps(dict(article, verb=verb), ensure_ascii=False)
 
     def update_older():
-        return CoverbeArticle.objects.filter(verb=verb, as_of__lt=as_of).update(
-            payload=payload, as_of=as_of)
+        older = CoverbeArticle.objects.filter(verb=verb, as_of__lt=as_of)
+        stored = older.first()
+        if stored is None:
+            return 0
+        fields = {'payload': payload, 'as_of': as_of}
+        if _content(stored.payload) != _content(payload):
+            fields['changed_at'] = as_of
+        return older.update(**fields)
 
     if update_older():
         return True
     try:
         with transaction.atomic():
-            CoverbeArticle.objects.create(verb=verb, payload=payload, as_of=as_of)
+            CoverbeArticle.objects.create(
+                verb=verb, payload=payload, as_of=as_of, changed_at=None if article is None else as_of)
         return True
     except IntegrityError:
         # The row exists: either it is newer, or another push just created it.
@@ -134,7 +145,7 @@ def apply_export(data):
         deleted = (CoverbeArticle.objects
                    .filter(payload__isnull=False, as_of__lt=as_of)
                    .exclude(verb__in=list(articles))
-                   .update(payload=None, as_of=as_of))
+                   .update(payload=None, as_of=as_of, changed_at=as_of))
     return {'stored': stored, 'deleted': deleted, 'unchanged': len(articles) - stored, 'skipped': skipped}
 
 

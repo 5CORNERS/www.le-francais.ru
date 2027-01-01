@@ -1,4 +1,5 @@
 import re
+from collections import namedtuple
 from typing import List, Any, Tuple
 
 from django.contrib.postgres.fields import JSONField
@@ -111,6 +112,10 @@ class Template(models.Model):
 		return self.name
 
 
+# One indexable form of a verb: its page is in the sitemap and linked from the verb's other pages
+VerbForm = namedtuple('VerbForm', 'key label url')
+
+
 class Verb(models.Model):
 	def __init__(self, *args, **kwargs):
 		super(Verb, self).__init__(*args, **kwargs)
@@ -219,7 +224,7 @@ class Verb(models.Model):
 			if pronoun:
 				url_kwargs['pronoun'] = 's-en_'
 			else:
-				url_kwargs['reflexive'] = 'se_'
+				url_kwargs['reflexive'] = 's_' if self.infnitive_first_letter_is_vowel() else 'se_'
 		elif voice == VOICE_PASSIVE:
 			url_kwargs['passive'] = '_voix-passive'
 
@@ -394,57 +399,24 @@ class Verb(models.Model):
 			return ETRE
 		return AVOIR
 
-	def get_available_switches_configuration(self):
-		result = []
-		for switch_key, switch in SWITCHES_CHOICES:
-			reflexive = 'REFLEXIVE' in switch
-			pronoun = 'S-EN' in switch
-			passive = 'PASSIVE' in switch
-			if self.reflexive_only and not (reflexive or pronoun):
-				continue
-			elif reflexive and not pronoun and not self.can_reflexive and not self.reflexive_only:
-				continue
-			elif not (self.reflexive_only or self.can_reflexive or self.can_be_pronoun) and reflexive:
-				continue
-			elif (reflexive == "se_" and self.reflexiveverb.is_short()) or (
-					reflexive == "s_" and not self.reflexiveverb.is_short()):
-				continue
-
-			if not self.can_passive and passive:
-				continue
-			if not self.can_be_pronoun and pronoun:
-				continue
-			result.append((switch_key, switch))
-		return result
-
-	def get_all_urls(self):
-		available_switches = self.get_available_switches_configuration()
-		urls = []
-		for switch, k in available_switches:
-			is_active='active' in switch
-			is_pronominal = 'pronominal' in switch and not '_en' in switch
-			is_voix_passive = 'voix_passive' in switch
-			is_question = 'question' in switch
-			is_negation = 'negation' in switch
-			is_pronominal_en = 'pronominal_en' in switch
-			if is_active:
-				voice = VOICE_ACTIVE
-			elif is_pronominal or is_pronominal_en:
-				voice = VOICE_REFLEXIVE
-			else:
-				voice = VOICE_PASSIVE
-			genders = [GENDER_MASCULINE]
-			if self.can_feminin:
-				genders.append(GENDER_FEMININE)
-			for gender in genders:
-				urls.append(self.get_url(
-					voice=voice,
-					pronoun=is_pronominal_en,
-					negative=is_negation,
-					question=is_question,
-					gender=gender
-				))
-		return urls
+	def single_forms(self) -> List[VerbForm]:
+		"""The verb's single forms, without combinations. Must follow the redirect rules of views.verb_page."""
+		has_reflexive = (self.can_reflexive or self.reflexive_only) and hasattr(self, 'reflexiveverb')
+		voice = VOICE_REFLEXIVE if self.reflexive_only else VOICE_ACTIVE
+		forms = []
+		if not self.reflexive_only:
+			forms.append(VerbForm('active', 'активный залог', self.get_url()))
+		if has_reflexive:
+			forms.append(VerbForm('reflexive', 'возвратный залог', self.get_url(voice=VOICE_REFLEXIVE)))
+		if self.can_be_pronoun:
+			forms.append(VerbForm(
+				'pronoun', 'возвратный залог с «s\'en»', self.get_url(voice=VOICE_REFLEXIVE, pronoun=True)))
+		if self.can_passive and not self.reflexive_only:
+			forms.append(VerbForm('passive', 'пассивный залог', self.get_url(voice=VOICE_PASSIVE)))
+		if has_reflexive or not self.reflexive_only:
+			forms.append(VerbForm('negation', 'отрицательная форма', self.get_url(voice=voice, negative=True)))
+			forms.append(VerbForm('question', 'вопросительная форма', self.get_url(voice=voice, question=True)))
+		return forms
 
 	@property
 	def seo_title(self):
@@ -576,6 +548,8 @@ class CoverbeArticle(models.Model):
 	verb = models.CharField(max_length=128, unique=True)
 	payload = models.TextField(null=True, blank=True)
 	as_of = models.DateTimeField()
+	# When the content last changed, unlike as_of, which every sync renews. Empty if not known.
+	changed_at = models.DateTimeField(null=True, blank=True)
 
 	def __str__(self):
 		return self.verb

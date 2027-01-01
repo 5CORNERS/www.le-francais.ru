@@ -53,6 +53,40 @@ class StoreArticleTests(TestCase):
         store_article('\u00e9tudier', {'verb': 'x'}, T2)
         self.assertEqual(CoverbeArticle.objects.get().verb, '\u00e9tudier')
 
+    def assert_times(self, as_of, changed_at, verb='parler'):
+        row = CoverbeArticle.objects.get(verb=verb)
+        self.assertEqual((row.as_of, row.changed_at), (as_of, changed_at))
+
+    def test_changed_at_moves_only_with_the_content(self):
+        store_article('parler', {'verb': 'parler', 'n': 1, 'm': 2}, T1)
+        self.assert_times(T1, T1)
+        store_article('parler', {'m': 2, 'n': 1, 'verb': 'parler'}, T2)
+        self.assert_times(T2, T1)
+        store_article('parler', {'verb': 'parler', 'n': 3}, T3)
+        self.assert_times(T3, T3)
+
+    def test_unknown_change_date_stays_unknown(self):
+        store_article('parler', {'verb': 'parler'}, T1)
+        CoverbeArticle.objects.update(changed_at=None)
+        store_article('parler', {'verb': 'parler'}, T2)
+        self.assert_times(T2, None)
+
+    def test_deletion_is_a_change_once(self):
+        store_article('parler', {'verb': 'parler'}, T1)
+        store_article('parler', None, T2)
+        self.assert_times(T2, T2)
+        store_article('parler', None, T3)
+        self.assert_times(T3, T2)
+
+    def test_deletion_of_an_unknown_article_is_no_change(self):
+        store_article('parler', None, T1)
+        self.assert_times(T1, None)
+
+    def test_older_push_does_not_touch_the_dates(self):
+        store_article('parler', {'verb': 'parler', 'n': 1}, T2)
+        store_article('parler', {'verb': 'parler', 'n': 2}, T1)
+        self.assert_times(T2, T2)
+
     def test_insert_race_falls_back_to_update(self):
         # Another push inserts the row between our update and our insert.
         store_article('parler', {'verb': 'parler', 'n': 1}, T1)
@@ -150,6 +184,13 @@ class SyncTests(TestCase):
         self.assertEqual(json.loads(rows['parler'])['n'], 2)
         self.assertEqual(json.loads(rows['aller']), {'verb': 'aller'})
         self.assertIsNone(rows['finir'])
+
+    def test_sync_dates_only_real_changes(self):
+        for verb in ('parler', 'finir', 'aller'):
+            store_article(verb, {'verb': verb, 'n': 1}, T1)
+        self.sync(self.export({'n': 1, 'verb': 'parler'}, {'verb': 'aller', 'n': 2}))
+        rows = {row.verb: (row.as_of, row.changed_at) for row in CoverbeArticle.objects.all()}
+        self.assertEqual(rows, {'parler': (T2, T1), 'aller': (T2, T2), 'finir': (T2, T2)})
 
     def test_keeps_article_pushed_after_export(self):
         store_article('finir', {'verb': 'finir'}, T3)

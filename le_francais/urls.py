@@ -11,7 +11,7 @@ from wagtail.contrib.sitemaps.views import sitemap
 from wagtail.core import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
-from conjugation.sitemap import ConjugationSwitchesSitemap
+from conjugation.sitemap import ConjugationSitemap
 from conjugation.views import coverbe_push
 from custom_user.views import logout_view
 from forum.sitemap_generator import ForumSitemap, TopicSitemap
@@ -42,7 +42,7 @@ sitemaps = {
         'forum': ForumSitemap,
         'topic': TopicSitemap,
         'wagtail': WagtailSitemap,
-        'conjugation': ConjugationSwitchesSitemap,
+        'conjugation': ConjugationSitemap,
     }
 
 urlpatterns = [
