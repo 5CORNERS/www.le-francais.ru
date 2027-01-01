@@ -60,6 +60,15 @@ class ConjugationSitemapTests(TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path, secure=True).status_code, 200)
 
+    def test_shared_address_follows_the_verb_its_page_shows(self):
+        make_verb('pêcher', 'pecher', can_passive=True)
+        make_verb('pécher', 'pecher', homonym=1)
+        paths = self.paths()
+        self.assertEqual(paths, [
+            '/conjugaison/pecher/', '/conjugaison/pecher_negation/', '/conjugaison/pecher_question/'])
+        for path in paths:
+            self.assertEqual(self.client.get(path, secure=True).status_code, 200)
+
     def test_priority(self):
         make_verb('donner', can_passive=True)
         self.assertEqual([entry['priority'] for entry in self.entries()], ['0.6', '0.5', '0.5', '0.5'])
