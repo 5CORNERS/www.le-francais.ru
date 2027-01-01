@@ -600,6 +600,8 @@ class CoverbeArticle(models.Model):
 	verb = models.CharField(max_length=128, unique=True)
 	payload = models.TextField(null=True, blank=True)
 	as_of = models.DateTimeField()
+	# When the content last changed, unlike as_of, which every sync renews. Empty if not known.
+	changed_at = models.DateTimeField(null=True, blank=True)
 
 	def __str__(self):
 		return self.verb
