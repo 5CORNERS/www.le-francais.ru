@@ -214,7 +214,7 @@ class FormPageTests(TestCase):
     def test_block_position(self):
         phone, sidebar = self.page('parler').split('class="conj-sidebar"')
         for page, before, after in ((phone, 'class="table mt-2"', 'class="feedback_mobile"'),
-                                    (sidebar, 'class="dictionnaire"', 'class="novichkam"')):
+                                    (sidebar, 'class="novichkam"', 'class="feedback"')):
             with self.subTest(after=after):
                 self.assertEqual(page.count('class="other-forms"'), 1)
                 self.assertTrue(0 < page.find(before) < page.find('class="other-forms"') < page.find(after))
