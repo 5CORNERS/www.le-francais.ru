@@ -70,6 +70,12 @@ Requested by the owner. Verbs are ranked by visits (`Verb.count`). The main form
 to 500, 0.8 up to 1,500, 0.7 up to 3,500 and 0.6 for the rest. Other forms get 0.5 less, so they stay below every main
 form. Google says it ignores `priority`; other search engines may use it.
 
+## Structured data
+
+Requested by the owner. Each verb page carries JSON-LD beside the site-wide block: a `WebPage` + `LearningResource` with
+the page's own title, description and canonical address, the verb as `about`, and a breadcrumb trail (home, conjugation,
+verb, form). No `dateModified`: it would make verb pages depend on the new column, which previews don't have.
+
 ## Approaches considered
 
 1. **Base pages only.** Smallest sitemap, but hides the forms people should find. Rejected.

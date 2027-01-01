@@ -1,4 +1,5 @@
 import html
+import json
 import re
 
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -145,6 +146,57 @@ class FormPageTests(TestCase):
     def test_s_en_description(self):
         make_verb('aller', can_be_pronoun=True)
         self.assertIn("глагола s'en aller в возвратном", self.description(self.page('s-en_aller')))
+
+    def schema(self, page):
+        graphs = [json.loads(text)['@graph'] for text in
+                  re.findall('<script type="application/ld\\+json">(.*?)</script>', page, re.DOTALL)]
+        nodes = [node for graph in graphs for node in graph]
+        found = [node for node in nodes if 'LearningResource' in node['@type']]
+        self.assertEqual(len(found), 1)
+        self.assertIn(found[0]['isPartOf']['@id'], [node.get('@id') for node in nodes])
+        return found[0]
+
+    def crumbs(self, schema):
+        items = schema['breadcrumb']['itemListElement']
+        self.assertEqual([item['position'] for item in items], list(range(1, len(items) + 1)))
+        return [(item['name'], item['item']) for item in items]
+
+    def test_schema_of_a_form(self):
+        page = self.page('parler_voix-passive')
+        schema = self.schema(page)
+        canonical = self.part('<link rel="canonical" href="(.*?)"', page)
+        self.assertEqual((schema['url'], schema['name'], schema['description']),
+                         (canonical, self.title(page), self.description(page)))
+        self.assertEqual(schema['teaches'], 'Спряжение глагола parler ' + self.passive)
+        self.assertEqual((schema['about']['name'], schema['about']['inLanguage']), ('parler', 'fr'))
+        self.assertEqual(self.crumbs(schema), [
+            ('Главная', 'https://testserver/'),
+            ('Спряжение французских глаголов', 'https://testserver/conjugaison/'),
+            ('parler', 'https://testserver/conjugaison/parler/'),
+            (self.passive, canonical)])
+
+    def test_schema_of_a_base_page(self):
+        crumbs = self.crumbs(self.schema(self.page('parler')))
+        self.assertEqual(crumbs[2:], [('parler', 'https://testserver/conjugaison/parler/')])
+
+    def test_schema_names_reflexive_verbs(self):
+        make_verb('habiller', can_reflexive=True, with_reflexive=True)
+        make_verb('évanouer', 'evanouer', reflexive_only=True, with_reflexive=True)
+        make_verb('aller', can_be_pronoun=True)
+        for name, about, crumbs in (
+                ('s_habiller', "s'habiller", ['habiller', 'в возвратном залоге (voix pronominale)']),
+                ('s_evanouer', "s'évanouer", ["s'évanouer"]),
+                ('s-en_aller', "s'en aller", ['aller', 'в возвратном залоге (voix pronominale)'])):
+            with self.subTest(name=name):
+                schema = self.schema(self.page(name))
+                self.assertEqual(schema['about']['name'], about)
+                self.assertEqual([crumb[0] for crumb in self.crumbs(schema)[2:]], crumbs)
+
+    def test_schema_text_cannot_close_the_script(self):
+        title = 'A & B </script><b>'
+        VerbSEO.objects.create(verb=self.verb, title=title, description='"Своё" описание')
+        schema = self.schema(self.page('parler'))
+        self.assertEqual((schema['name'], schema['description']), (title, '"Своё" описание'))
 
     def test_block_position(self):
         phone, sidebar = self.page('parler').split('class="conj-sidebar"')

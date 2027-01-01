@@ -21,6 +21,7 @@ from polly.models import PollyTask
 from .consts import *
 from .form_text import form_suffix
 from .forms import SwitchesForm
+from .schema import verb_page_schema
 from polly.const import *
 from .table import Table, Tense
 from .utils import search_verbs, switch_keyboard_layout, \
@@ -307,7 +308,7 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 				'table': table,
 				'verb': verb
 			})
-		return render(request, 'conjugation/table.html', {
+		context = {
 			'v': verb,
 			'coverbe_article_json': coverbe.json_for_script(coverbe.article_for_page(verb.infinitive))
 				if settings.COVERBE_LOCAL_ARTICLES else None,
@@ -339,7 +340,9 @@ def verb_page(request, feminin, question, negative, passive, reflexive, pronoun,
 				'pronoun': pronoun,
 			}),
 			'badges': badges,
-		})
+		}
+		context['schema_json'] = coverbe.json_for_script(verb_page_schema(request, context))
+		return render(request, 'conjugation/table.html', context)
 
 
 def get_autocomplete_list(request):

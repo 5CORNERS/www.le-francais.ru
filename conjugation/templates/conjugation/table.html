@@ -7,6 +7,9 @@
 {% load ads %}
 {% block title %}{% include 'conjugation/conjugation_title.html' %}{% endblock %}
 {% block description %}{% include 'conjugation/conjugation_descritpion.html' %}{% endblock %}
+{% block structured_data %}{{ block.super }}
+    <script type="application/ld+json">{{ schema_json }}</script>
+{% endblock %}
 
 {% block head_advertisments %}
     {% if not is_gpt_disabled %}
