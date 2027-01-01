@@ -1,7 +1,11 @@
-from django.test import TestCase, override_settings
+import html
+import re
+
+from django.test import SimpleTestCase, TestCase, override_settings
 from wagtail.core.models import Page, Site
 
-from conjugation.models import ReflexiveVerb, Template, Verb
+from conjugation.form_text import form_suffix
+from conjugation.models import ReflexiveVerb, Template, Verb, VerbSEO
 from conjugation.test_coverbe import read_testdata
 
 
@@ -77,3 +81,88 @@ class SingleFormsTests(TestCase):
             for form in verb.single_forms():
                 with self.subTest(url=form.url):
                     self.assertEqual(self.client.get(form.url, secure=True).status_code, 200)
+
+
+class FormSuffixTests(SimpleTestCase):
+    def test_suffix(self):
+        cases = [
+            ({}, ''),
+            ({'passive': True}, 'в пассивном залоге (voix passive)'),
+            ({'reflexive': True}, 'в возвратном залоге (voix pronominale)'),
+            ({'pronoun': True}, 'в возвратном залоге (voix pronominale)'),
+            ({'reflexive_only': True, 'reflexive': True}, ''),
+            ({'reflexive_only': True, 'reflexive': True, 'negative': True}, 'в отрицательной форме (négation)'),
+            ({'negative': True, 'question': True},
+             'в отрицательной форме (négation), в вопросительной форме (question)'),
+            ({'feminine': True}, 'в женском роде (féminin)'),
+        ]
+        for flags, expected in cases:
+            with self.subTest(flags=flags):
+                self.assertEqual(form_suffix(**flags), expected)
+
+
+@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+class FormPageTests(TestCase):
+    passive = 'в пассивном залоге (voix passive)'
+
+    def setUp(self):
+        create_site()
+        self.verb = make_verb('parler', can_passive=True)
+
+    def page(self, name):
+        response = self.client.get('/conjugaison/%s/' % name, secure=True)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode('utf-8')
+
+    def part(self, pattern, page):
+        return html.unescape(re.search(pattern, page, re.DOTALL).group(1)).strip()
+
+    def title(self, page):
+        return self.part('<title>(.*?)</title>', page)
+
+    def description(self, page):
+        return self.part('<meta name="description" content="(.*?)"', page)
+
+    def test_title_description_heading(self):
+        page = self.page('parler_voix-passive')
+        self.assertEqual(self.title(page), 'Спряжение глагола parler ' + self.passive)
+        self.assertIn('Спряжение глагола parler %s — ' % self.passive, self.description(page))
+        self.assertIn(self.passive, self.part('<h1>(.*?)</h1>', page))
+
+    def test_base_page_keeps_its_text(self):
+        page = self.page('parler')
+        self.assertEqual(self.title(page), 'Спряжение глагола parler во французском языке.')
+        self.assertIn('Спряжение глагола parler — ', self.description(page))
+
+    def test_seo_text_only_on_base_page(self):
+        VerbSEO.objects.create(verb=self.verb, title='Свой title', description='Своё описание')
+        page = self.page('parler')
+        self.assertEqual((self.title(page), self.description(page)), ('Свой title', 'Своё описание'))
+        page = self.page('parler_voix-passive')
+        self.assertIn(self.passive, self.title(page))
+        self.assertIn(self.passive, self.description(page))
+
+    def test_s_en_description(self):
+        make_verb('aller', can_be_pronoun=True)
+        self.assertIn("глагола s'en aller в возвратном", self.description(self.page('s-en_aller')))
+
+    def test_block_position(self):
+        phone, sidebar = self.page('parler').split('class="conj-sidebar"')
+        for page, before, after in ((phone, 'class="translation_mobile', 'class="tabs"'),
+                                    (sidebar, 'class="dictionnaire"', 'class="novichkam"')):
+            with self.subTest(after=after):
+                self.assertEqual(page.count('class="other-forms"'), 1)
+                self.assertTrue(0 < page.find(before) < page.find('class="other-forms"') < page.find(after))
+        self.assertIn('other-forms-mobile', phone)
+
+    def test_block_links(self):
+        blocks = re.findall('<div class="other-forms">(.*?)</div>', self.page('parler_negation'), re.DOTALL)
+        self.assertEqual(len(blocks), 2)
+        for block in blocks:
+            self.assertEqual(re.findall('href="(.*?)"', block), [
+                '/conjugaison/parler/', '/conjugaison/parler_voix-passive/', '/conjugaison/parler_question/'])
+            self.assertIn('>parler — пассивный залог</a>', block)
+
+    def test_combination_links_to_all_single_forms(self):
+        block = self.page('parler_question_negation').split('<div class="other-forms">')[1].split('</div>')[0]
+        self.assertEqual(block.count('href='), 4)

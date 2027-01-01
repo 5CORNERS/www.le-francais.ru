@@ -1,0 +1,10 @@
+{% if other_forms %}
+<div class="other-forms">
+    <h2{% if heading_class %} class="{{ heading_class }}"{% endif %}>Другие формы</h2>
+    <ul class="list-unstyled mb-0">
+        {% for form in other_forms %}
+            <li class="mb-1"><a href="{{ form.url }}">{{ v.infinitive }} — {{ form.label }}</a></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

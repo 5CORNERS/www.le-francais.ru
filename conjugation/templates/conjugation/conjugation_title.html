@@ -1,1 +1,1 @@
-{% if v.seo_title and not reflexive %}{{ v.seo_title }}{% else %}Спряжение глагола {% if reflexive %}{{ v.reflexiveverb.infinitive }}{% elif pronoun %}s'en {{ v.infinitive }}{% else %}{{ v.infinitive }}{% endif %} во французском языке.{% endif %}
+{% if v.seo_title and not reflexive and not form_suffix %}{{ v.seo_title }}{% else %}Спряжение глагола {% if reflexive %}{{ v.reflexiveverb.infinitive }}{% elif pronoun %}s'en {{ v.infinitive }}{% else %}{{ v.infinitive }}{% endif %} {% if form_suffix %}{{ form_suffix }}{% else %}во французском языке.{% endif %}{% endif %}
