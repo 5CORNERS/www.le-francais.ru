@@ -104,7 +104,7 @@
 - [ ] **Step 1: Write failing tests** against `/sitemap-conjugation.xml`.
   - `test_lists_single_forms_once`: the `<loc>` paths equal the `single_forms()` URLs of all verbs, with no repeats, including two verbs with the same `infinitive_no_accents` and a `_2` homonym.
   - `test_listed_pages_do_not_redirect`: every path returns 200.
-  - `test_priority`: a verb's first form has 0.6, the others 0.5.
+  - `test_priority_follows_visits_and_puts_main_forms_first`: values as in the spec's `priority` section.
   - `test_lastmod`: every form of a verb with `changed_at` has that date; a verb without one has no `<lastmod>`.
   - `test_pages`: with `limit` patched to 1, the index lists `?p=2` and no address appears on both pages.
   - `test_queries`: the number of queries is the same for 2 and 5 verbs.

@@ -64,6 +64,12 @@ description. `VerbSEO` texts apply only to pages without a suffix. The heading s
 `CoverbeArticle.changed_at` is set to `as_of` only when the article's parsed content differs from the stored one.
 Existing rows start empty, and verbs without a date get no `lastmod`.
 
+## `priority`
+
+Requested by the owner. Verbs are ranked by visits (`Verb.count`). The main form gets 1.0 for the top 100 verbs, 0.9 up
+to 500, 0.8 up to 1,500, 0.7 up to 3,500 and 0.6 for the rest. Other forms get 0.5 less, so they stay below every main
+form. Google says it ignores `priority`; other search engines may use it.
+
 ## Approaches considered
 
 1. **Base pages only.** Smallest sitemap, but hides the forms people should find. Rejected.

@@ -69,9 +69,20 @@ class ConjugationSitemapTests(TestCase):
         for path in paths:
             self.assertEqual(self.client.get(path, secure=True).status_code, 200)
 
-    def test_priority(self):
-        make_verb('donner', can_passive=True)
-        self.assertEqual([entry['priority'] for entry in self.entries()], ['0.6', '0.5', '0.5', '0.5'])
+    def test_priority_follows_visits_and_puts_main_forms_first(self):
+        for infinitive, count in (('donner', 5), ('parler', 900), ('aimer', 0), ('laver', 70), ('porter', 30),
+                                  ('chanter', 1)):
+            make_verb(infinitive, count=count)
+        with mock.patch('conjugation.sitemap.PRIORITY_RANKS', ((1, 1.0), (2, 0.9), (3, 0.8), (4, 0.7))):
+            priorities = {entry['path'].split('/')[2]: entry['priority'] for entry in self.entries()}
+        main = {name: value for name, value in priorities.items() if '_' not in name}
+        self.assertEqual(main, {
+            'parler': '1.0', 'laver': '0.9', 'porter': '0.8', 'donner': '0.7', 'chanter': '0.6', 'aimer': '0.6'})
+        for name, value in main.items():
+            for form in ('negation', 'question'):
+                self.assertEqual(float(priorities[name + '_' + form]), round(float(value) - 0.5, 1))
+        others = [value for name, value in priorities.items() if '_' in name]
+        self.assertLess(max(others), min(main.values()))
 
     def test_lastmod(self):
         make_verb('évaluer', 'evaluer')
