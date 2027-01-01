@@ -1,4 +1,5 @@
 import re
+from collections import namedtuple
 from typing import List, Any, Tuple
 
 from django.contrib.postgres.fields import JSONField
@@ -111,6 +112,10 @@ class Template(models.Model):
 		return self.name
 
 
+# One indexable form of a verb: its page is in the sitemap and linked from the verb's other pages
+VerbForm = namedtuple('VerbForm', 'key label url')
+
+
 class Verb(models.Model):
 	def __init__(self, *args, **kwargs):
 		super(Verb, self).__init__(*args, **kwargs)
@@ -219,7 +224,7 @@ class Verb(models.Model):
 			if pronoun:
 				url_kwargs['pronoun'] = 's-en_'
 			else:
-				url_kwargs['reflexive'] = 'se_'
+				url_kwargs['reflexive'] = 's_' if self.infnitive_first_letter_is_vowel() else 'se_'
 		elif voice == VOICE_PASSIVE:
 			url_kwargs['passive'] = '_voix-passive'
 
@@ -416,6 +421,25 @@ class Verb(models.Model):
 				continue
 			result.append((switch_key, switch))
 		return result
+
+	def single_forms(self) -> List[VerbForm]:
+		"""The verb's single forms, without combinations. Must follow the redirect rules of views.verb_page."""
+		has_reflexive = (self.can_reflexive or self.reflexive_only) and hasattr(self, 'reflexiveverb')
+		voice = VOICE_REFLEXIVE if self.reflexive_only else VOICE_ACTIVE
+		forms = []
+		if not self.reflexive_only:
+			forms.append(VerbForm('active', 'активный залог', self.get_url()))
+		if has_reflexive:
+			forms.append(VerbForm('reflexive', 'возвратный залог', self.get_url(voice=VOICE_REFLEXIVE)))
+		if self.can_be_pronoun:
+			forms.append(VerbForm(
+				'pronoun', 'возвратный залог с «s\'en»', self.get_url(voice=VOICE_REFLEXIVE, pronoun=True)))
+		if self.can_passive and not self.reflexive_only:
+			forms.append(VerbForm('passive', 'пассивный залог', self.get_url(voice=VOICE_PASSIVE)))
+		if has_reflexive or not self.reflexive_only:
+			forms.append(VerbForm('negation', 'отрицательная форма', self.get_url(voice=voice, negative=True)))
+			forms.append(VerbForm('question', 'вопросительная форма', self.get_url(voice=voice, question=True)))
+		return forms
 
 	def get_all_urls(self):
 		available_switches = self.get_available_switches_configuration()
