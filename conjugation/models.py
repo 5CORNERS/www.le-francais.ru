@@ -399,29 +399,6 @@ class Verb(models.Model):
 			return ETRE
 		return AVOIR
 
-	def get_available_switches_configuration(self):
-		result = []
-		for switch_key, switch in SWITCHES_CHOICES:
-			reflexive = 'REFLEXIVE' in switch
-			pronoun = 'S-EN' in switch
-			passive = 'PASSIVE' in switch
-			if self.reflexive_only and not (reflexive or pronoun):
-				continue
-			elif reflexive and not pronoun and not self.can_reflexive and not self.reflexive_only:
-				continue
-			elif not (self.reflexive_only or self.can_reflexive or self.can_be_pronoun) and reflexive:
-				continue
-			elif (reflexive == "se_" and self.reflexiveverb.is_short()) or (
-					reflexive == "s_" and not self.reflexiveverb.is_short()):
-				continue
-
-			if not self.can_passive and passive:
-				continue
-			if not self.can_be_pronoun and pronoun:
-				continue
-			result.append((switch_key, switch))
-		return result
-
 	def single_forms(self) -> List[VerbForm]:
 		"""The verb's single forms, without combinations. Must follow the redirect rules of views.verb_page."""
 		has_reflexive = (self.can_reflexive or self.reflexive_only) and hasattr(self, 'reflexiveverb')
@@ -440,35 +417,6 @@ class Verb(models.Model):
 			forms.append(VerbForm('negation', 'отрицательная форма', self.get_url(voice=voice, negative=True)))
 			forms.append(VerbForm('question', 'вопросительная форма', self.get_url(voice=voice, question=True)))
 		return forms
-
-	def get_all_urls(self):
-		available_switches = self.get_available_switches_configuration()
-		urls = []
-		for switch, k in available_switches:
-			is_active='active' in switch
-			is_pronominal = 'pronominal' in switch and not '_en' in switch
-			is_voix_passive = 'voix_passive' in switch
-			is_question = 'question' in switch
-			is_negation = 'negation' in switch
-			is_pronominal_en = 'pronominal_en' in switch
-			if is_active:
-				voice = VOICE_ACTIVE
-			elif is_pronominal or is_pronominal_en:
-				voice = VOICE_REFLEXIVE
-			else:
-				voice = VOICE_PASSIVE
-			genders = [GENDER_MASCULINE]
-			if self.can_feminin:
-				genders.append(GENDER_FEMININE)
-			for gender in genders:
-				urls.append(self.get_url(
-					voice=voice,
-					pronoun=is_pronominal_en,
-					negative=is_negation,
-					question=is_question,
-					gender=gender
-				))
-		return urls
 
 	@property
 	def seo_title(self):

@@ -1,54 +1,39 @@
-import itertools
-
 from django.contrib.sitemaps import Sitemap
-from .models import Verb, ReflexiveVerb
-from itertools import chain
+
+from .coverbe import normalize_verb
+from .models import CoverbeArticle, Verb
+
 
 class ConjugationSitemap(Sitemap):
-    def items(self):
-        verb_queryset = Verb.objects.all()
-        reflexive_verb_queryset = ReflexiveVerb.objects.all().select_related('verb')
-        return list(chain(verb_queryset, reflexive_verb_queryset))
+    """The single forms of every verb. Combinations of forms are left out on purpose."""
+    limit = 2000  # verbs; each has up to 6 pages
 
-class ConjugationSwitchesSitemap(Sitemap):
-    limit=500
     def items(self):
-        verb_queryset = Verb.objects.all().order_by('-count')
-        return verb_queryset
-
-    def location(self, obj):
-        return obj.get_all_urls()
+        # Not by count: it grows with every visit, which would move verbs from one sitemap page to another
+        verbs = Verb.objects.order_by('pk').select_related('reflexiveverb').defer('html_sizes')
+        # Verbs that differ only in accents share their pages, which show the first of them
+        by_address = {}
+        for verb in verbs:
+            by_address.setdefault((verb.infinitive_no_accents, verb.homonym == 2), verb)
+        return list(by_address.values())
 
     def _urls(self, page, protocol, domain):
+        verbs = self.paginator.page(page).object_list
+        changed = dict(
+            CoverbeArticle.objects
+            .filter(verb__in=[normalize_verb(verb.infinitive) for verb in verbs], changed_at__isnull=False)
+            .values_list('verb', 'changed_at'))
         urls = []
-        latest_lastmod = None
-        all_items_lastmod = True
-        for item in self.paginator.page(page).object_list:
-            first_url = True
-            for url in item.get_all_urls():
-                loc = "%s://%s%s" % (
-                protocol, domain, url)
-                if first_url:
-                    priority = 0.6
-                    first_url = False
-                else:
-                    priority = 0.5
-                lastmod = None
-                if all_items_lastmod:
-                    all_items_lastmod = lastmod is not None
-                    if (all_items_lastmod and
-                            (
-                                    latest_lastmod is None or lastmod > latest_lastmod)):
-                        latest_lastmod = lastmod
-                url_info = {
-                    'item': item,
-                    'location': loc,
-                    'lastmod': lastmod,
+        for verb in verbs:
+            for i, form in enumerate(verb.single_forms()):
+                urls.append({
+                    'item': verb,
+                    'location': '%s://%s%s' % (protocol, domain, form.url),
+                    'lastmod': changed.get(normalize_verb(verb.infinitive)),
                     'changefreq': None,
-                    'priority': str(priority if priority is not None else ''),
-                }
-                urls.append(url_info)
-        if all_items_lastmod and latest_lastmod:
-            self.latest_lastmod = latest_lastmod
+                    'priority': '0.5' if i else '0.6',
+                })
+        dates = [url['lastmod'] for url in urls]
+        if dates and None not in dates:
+            self.latest_lastmod = max(dates)
         return urls
-
