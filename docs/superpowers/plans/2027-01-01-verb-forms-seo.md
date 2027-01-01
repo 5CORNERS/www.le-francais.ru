@@ -64,10 +64,10 @@
   - `test_title_description_heading`: on `parler_voix-passive`, the `<title>`, the description and the `<h1>` contain the passive suffix; `/conjugaison/parler/` keeps `Спряжение глагола parler во французском языке.`
   - `test_seo_text_only_on_base_page`: a `VerbSEO` title shows on the base page; the passive page has the passive title.
   - `test_s_en_description`: the description of `s-en_aller` contains `s'en aller` (after HTML unescaping).
-  - `test_block_position`: in the sidebar, `class="other-forms"` comes after `class="dictionnaire"` and before `class="novichkam"`; on phones it is inside `other-forms-mobile`, after `translation_mobile` and before `class="tabs"`.
+  - `test_block_position`: in the sidebar, `class="other-forms"` comes after `class="dictionnaire"` and before `class="novichkam"`; on phones it is inside `other-forms-mobile`, after the conjugation tables and before `feedback_mobile`.
   - `test_block_links`: the block on `parler_negation` links to the base and question pages, and not to itself.
 - [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement.** The block is an `<h2>Другие формы</h2>` and a list of `<a href="{{ form.url }}">{{ v.infinitive }} — {{ form.label }}</a>`. Give the phone copy the existing Bootstrap class `d-lg-none` and the same border as `translation_mobile`; no new CSS file. In the heading, put the suffix after the play button in `<small class="text-muted">`.
+- [ ] **Step 3: Implement.** The block is an `<h2>Другие формы</h2>` and a list of `<a href="{{ form.url }}">{{ v.infinitive }} — {{ form.label }}</a>`. Give the phone copy the existing Bootstrap class `d-lg-none`; no new CSS file. In the heading, put the suffix after the play button in `<small class="text-muted">`.
 - [ ] **Step 4: Run.** Expected: PASS.
 - [ ] **Step 5: Look at it.** Screenshot `parler_voix-passive` at 1280px and 375px; the block must sit where the spec says and the heading must not overflow.
 - [ ] **Step 6: Commit** `feat(conjugation): name each verb form and link to the others`.

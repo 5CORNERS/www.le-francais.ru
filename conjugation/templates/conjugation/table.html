@@ -152,10 +152,6 @@
                  style="width: 100%; border-radius:20px; border-color: #337ab74d!important;" id="#mobileTranslationContainer">
                 {% include 'conjugation/translation_mobile.html' %}
             </div>
-            <div class="other-forms-mobile d-lg-none border pt-2 pl-2 pr-2 pb-2 mb-3"
-                 style="width: 100%; border-radius:20px; border-color: #337ab74d!important;">
-                {% include 'conjugation/other_forms.html' with heading_class='h5 mt-0' %}
-            </div>
             <div class="tabs">
                 <ul class="nav nav-tabs conjugation-tabs mb-0">
                     <li class="nav-item active" id="less_tab">
@@ -211,6 +207,9 @@
                 {% if v.regle_id == 26 or v.regle_id == 56 or v.regle_id == 127 %}
                     {% conjugation_advertisement_body 'conjugations_table_sidebar_bot' %}
                 {% endif %}
+            </div>
+            <div class="other-forms-mobile d-lg-none mb-4">
+                {% include 'conjugation/other_forms.html' %}
             </div>
             <div class="feedback_mobile">
                 {% conjugation_advertisement_body 'conjugations_mobile_bottom' %}

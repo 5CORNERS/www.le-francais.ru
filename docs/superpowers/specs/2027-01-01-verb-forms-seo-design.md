@@ -54,8 +54,8 @@ description. `VerbSEO` texts apply only to pages without a suffix. The heading s
 ## «Другие формы» block
 
 - Desktop: in the sidebar, after the translation and before «Новичкам» (requested by the owner).
-- Below 992px the whole sidebar is hidden, «Новичкам» included. There the block goes straight after the collapsed
-  translation (builder's call).
+- Below 992px the whole sidebar is hidden, «Новичкам» included. There the block goes below all the conjugation
+  tables (requested by the owner).
 - It lists every single form except the current page.
 
 ## `lastmod`
