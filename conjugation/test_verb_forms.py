@@ -147,6 +147,19 @@ class FormPageTests(TestCase):
         make_verb('aller', can_be_pronoun=True)
         self.assertIn("глагола s'en aller в возвратном", self.description(self.page('s-en_aller')))
 
+    def test_share_tags_match_the_page(self):
+        VerbSEO.objects.create(verb=self.verb, title='Свой "title"', description='Своё описание')
+        make_verb('habiller', can_reflexive=True, with_reflexive=True)
+        for path in ('', 'parler/', 'parler_voix-passive/', 's_habiller/'):
+            with self.subTest(path=path):
+                response = self.client.get('/conjugaison/' + path, secure=True)
+                page = response.content.decode('utf-8')
+                shared = [' '.join(self.part('<meta property="og:%s" content="(.*?)"' % name, page).split())
+                          for name in ('title', 'description')]
+                self.assertEqual(shared, [' '.join(text.split()) for text in
+                                          (self.title(page), self.description(page))])
+                self.assertTrue(all(shared))
+
     def schema(self, page):
         graphs = [json.loads(text)['@graph'] for text in
                   re.findall('<script type="application/ld\\+json">(.*?)</script>', page, re.DOTALL)]

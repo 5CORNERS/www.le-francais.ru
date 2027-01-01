@@ -76,6 +76,11 @@ Requested by the owner. Each verb page carries JSON-LD beside the site-wide bloc
 the page's own title, description and canonical address, the verb as `about`, and a breadcrumb trail (home, conjugation,
 verb, form). No `dateModified`: it would make verb pages depend on the new column, which previews don't have.
 
+## Share tags
+
+Requested by the owner. `og:title` and `og:description` of verb pages and of the conjugation index repeat the page's own
+title and description. The image stays the site icon.
+
 ## Approaches considered
 
 1. **Base pages only.** Smallest sitemap, but hides the forms people should find. Rejected.
