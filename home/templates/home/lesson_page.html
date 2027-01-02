@@ -321,6 +321,20 @@
                     </p>
                 </div>
                 <div class="modal-footer text-center">
+                    {% if request.is_online_domain %}
+                    <button type="button" class="btn btn-primary"
+                         id="hiddenWasListeningModalCoffeeButton"
+                            {% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
+                         data-toggle="modal"
+                         data-target="#give-me-a-coffee-modal"
+                            {% elif user.is_authenticated and not user.has_coffee %}
+                         onclick="location.href='{% url 'coffee:check_amount' %}?next={{ request.path }}&s_t=0';"
+                            {% elif not user.is_authenticated %}
+                         data-toggle="modal"
+                         data-target="#give-me-a-coffee-modal"
+                            {% endif %}
+                    ><i class="fa fa-unlock-alt mr-1"></i> Unlock Lesson</button>
+                    {% else %}
                     <img class="new-svg-button"
                          id="hiddenWasListeningModalCoffeeButton"
 
@@ -335,6 +349,7 @@
                             {% endif %}
                          src="{% static 'svg/buy me coffee-07-поблагодарить.svg' %}"
                          title="Поблагодарить">
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -359,6 +374,19 @@
                     </p>
                 </div>
                 <div class="modal-footer text-center">
+                    {% if request.is_online_domain %}
+                    <button type="button" class="btn btn-primary" id="StrictDownloadModelCoffeeButton"
+                        {% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
+                             data-toggle="modal"
+                             data-target="#give-me-a-coffee-modal"
+                        {% elif user.is_authenticated and not user.has_coffee %}
+                            onclick="location.href='{% url 'coffee:check_amount' %}?next={{ request.path }}&s_t=0';"
+                        {% elif not user.is_authenticated %}
+                             data-toggle="modal"
+                             data-target="#give-me-a-coffee-modal"
+                        {% endif %}
+                    ><i class="fa fa-unlock-alt mr-1"></i> Unlock Lesson</button>
+                    {% else %}
                     <img class="new-svg-button" id="StrictDownloadModelCoffeeButton"
                         {% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
                              data-toggle="modal"
@@ -372,6 +400,7 @@
                          src="{% static 'svg/buy me coffee-07-поблагодарить.svg' %}"
                          title="Поблагодарить"
 					>
+                    {% endif %}
                 </div>
             </div>
         </div>

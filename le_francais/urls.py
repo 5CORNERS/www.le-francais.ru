@@ -23,7 +23,8 @@ from home.urls import site_import_urls, api_urls, payment_urls, coffee_urls, \
     favicon_urls
 from home.urls import modal_urls
 from home.views import MovePostView, AorAddPostView, AorEditPostView, \
-    AorTopicView, move_post_processing, favicon, activation_log
+    AorTopicView, move_post_processing, favicon, activation_log, \
+    terms_of_use_view, privacy_policy_view, refund_policy_redirect
 from home.views import change_username, \
     LeFrancaisWagtailSitemap as WagtailSitemap
 from notifications import urls as notifications_api_urls
@@ -127,6 +128,9 @@ urlpatterns = [
     url(r'', include('user_sessions.urls', 'user_sessions')),
     url(r'^new-users-redirect-url/', TemplateView.as_view(template_name='account/change_username_new.html')),
     url(r'^tinkoff/', include(tinkoff_urls, namespace='tinkoff_payment')),
+    url(r'^terms_of_use/?$', terms_of_use_view, name='terms_of_use'),
+    url(r'^privacy_policy/?$', privacy_policy_view, name='privacy_policy'),
+    url(r'^refund_policy/?$', refund_policy_redirect, name='refund_policy'),
     url(r'^', include(wagtail_urls)),
 
 ]

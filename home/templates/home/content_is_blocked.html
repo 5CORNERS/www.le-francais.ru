@@ -19,6 +19,20 @@
          src="{% if userlesson %}{% static 'images/buttons/activated.svg' %}{% else %}{% static 'images/buttons/activate.svg' %}{% endif %}"
          data-activate-lesson="button">
 {% else %}
+	{% if request.is_online_domain %}
+	<p>Additional study materials for this lesson (typed lesson notes, flashcards, verb drills, and interactive exercises) require paid digital access. Unlock this lesson to access all tabs automatically.</p>
+	<button type="button" class="btn btn-primary btn-sm" id="coffee-button"
+			{% if request.user.is_authenticated and request.user.has_coffee or 'payment_success' in request.GET %}
+			 data-toggle="modal"
+			 data-target="#give-me-a-coffee-modal"
+			{% elif request.user.is_authenticated and not request.user.has_coffee %}
+			 onclick="location.href='{% url 'coffee:check_amount' %}?next={{ request.path }}&s_t=0';"
+			{% elif not request.user.is_authenticated %}
+			 data-toggle="modal"
+			 data-target="#give-me-a-coffee-modal"
+			{% endif %}
+	><i class="fa fa-unlock-alt mr-1"></i> Unlock Lesson</button>
+	{% else %}
 	<p>Каждый день мы работаем, чтобы уроки были удобнее и комфортнее. Ваша благодарность поможет нам и откроет Вам доступ к дополнительным материалам.<span
 				class="arnaud-comment"
 				data-container="body"
@@ -41,5 +55,6 @@
 				 src="{% static 'svg/say thank you.svg' %}"
 				 alt="Поблагодарите нас за наш труд"
 		>
+	{% endif %}
 {% endif %}
 </div>

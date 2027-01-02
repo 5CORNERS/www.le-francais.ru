@@ -309,6 +309,23 @@
     </script>{% endif %}
 
 {% endblock %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var els = document.querySelectorAll('.js-obf-email[data-u][data-d]');
+            for (var i = 0; i < els.length; i++) {
+                var el = els[i];
+                var addr = el.getAttribute('data-u') + '@' + el.getAttribute('data-d');
+                var link = document.createElement('a');
+                link.href = 'mai' + 'lto:' + addr;
+                link.textContent = el.getAttribute('data-label') || addr;
+                if (el.getAttribute('data-class')) {
+                    link.className = el.getAttribute('data-class');
+                }
+                el.textContent = '';
+                el.appendChild(link);
+            }
+        });
+    </script>
 {% block extra_js %}
     {# Override this in templates to add extra javascript #}
 {% endblock %}

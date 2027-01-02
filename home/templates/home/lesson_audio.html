@@ -47,6 +47,20 @@
 				{% if not user.is_authenticated %}
 				{% elif not user.must_pay %}
 					{% if not userlesson %}
+						{% if request.is_online_domain %}
+						<button type="button" class="btn btn-primary btn-sm" id="coffee-button"
+							{% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
+							 data-toggle="modal"
+							 data-target="#give-me-a-coffee-modal"
+							{% elif user.is_authenticated and not user.has_coffee %}
+							 onclick="location.href='{% url 'coffee:check_amount' %}?next={{ request.path }}&s_t=1';"
+							{% elif not user.is_authenticated %}
+							 data-toggle="modal"
+							 data-target="#give-me-a-coffee-modal"
+							{% endif %}
+							 title="Unlock Lesson"
+						><i class="fa fa-unlock-alt mr-1"></i> Unlock Lesson</button>
+						{% else %}
 					    <img class="new-svg-button" id="coffee-button"
 							{% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
 							 data-toggle="modal"
@@ -60,11 +74,18 @@
 							 src="{% static "images/buttons/new-button.svg" %}"
                          title="Поблагодарить"
 					    >
+						{% endif %}
                     {% else %}
+						{% if request.is_online_domain %}
+						<button class="btn btn-success btn-sm" disabled="disabled" id="coffee-button">
+							<i class="fa fa-check mr-1"></i> Lesson Unlocked
+						</button>
+						{% else %}
                         <button class="coffee-button btn btn-secondary btn-xs" disabled="disabled" id="coffee-button">
                             <img id="coffee-button-image" class="coffee-button-image" src="{% static 'images/coffee-icons/buy_me_a_coffee-04.svg' %}">
                             <div id="coffee-button-text" class="coffee-button-text">Вы уже угощали меня<br>за этот урок :)</div>
                         </button>
+						{% endif %}
                     {% endif %}
 				{% elif not userlesson %}
 					<img
@@ -83,6 +104,20 @@
 				{% endif %}
 			{% else %}
 				{% if not userlesson %}
+					{% if request.is_online_domain %}
+					<button type="button" class="btn btn-primary btn-sm" id="coffee-button"
+                        {% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
+                             data-toggle="modal"
+                             data-target="#give-me-a-coffee-modal"
+                        {% elif user.is_authenticated and not user.has_coffee %}
+                            onclick="location.href='{% url 'coffee:check_amount' %}?next={{ request.path }}&s_t=0';"
+                        {% elif not user.is_authenticated %}
+                             data-toggle="modal"
+                             data-target="#give-me-a-coffee-modal"
+                        {% endif %}
+                         title="Unlock Lesson"
+					><i class="fa fa-unlock-alt mr-1"></i> Unlock Lesson</button>
+					{% else %}
 					<img class="new-svg-button coffee-button-shadow" id="coffee-button"
                         {% if user.is_authenticated and user.has_coffee or 'payment_success' in request.GET %}
                              data-toggle="modal"
@@ -100,11 +135,18 @@
                          src="{% static 'svg/buy me coffee-07.svg' %}"
                          title="Поблагодарить"
 					><img alt="Как это работает" class="coffee-button-shadow ml-1" tabindex="0" style="cursor: pointer" src="{% static 'images/help-icon.png' %}" id="coffeeButtonHelp" data-toggle="modal" data-target="#coffeButtonHelpModal">
+					{% endif %}
 				{% else %}
+					{% if request.is_online_domain %}
+					<button class="btn btn-success btn-sm" disabled="disabled" id="coffee-button">
+						<i class="fa fa-check mr-1"></i> Lesson Unlocked
+					</button>
+					{% else %}
 					<button class="coffee-button btn btn-disabled btn-xs" disabled="disabled" id="coffee-button">
 						<img id="coffee-button-image" class="coffee-button-image" src="{% static 'images/coffee-icons/buy_me_a_coffee-04.svg' %}">
 						<div id="coffee-button-text" class="coffee-button-text">Вы уже угощали меня<br>за этот урок :)</div>
 					</button>
+					{% endif %}
 				{% endif %}
 			{% endif %}
 		</div>
