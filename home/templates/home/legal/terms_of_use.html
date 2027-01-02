@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% load static forum_tags %}
+
+{% block body_class %}template-legal template-terms-of-use{% endblock %}
+{% block title %}Terms of Service &amp; Refund Policy — Le-Francais.online{% endblock %}
+{% block description %}Terms of Service, Digital Product Access Policy, and Refund Policy for Le-Francais.online (Merchant of Record: Creem).{% endblock %}
+
+{% block extra_js %}
+    <script type="text/javascript" src="{% static 'components/js/bootstrap-treeview.min.js' %}"></script>
+{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'components/css/bootstrap-treeview.css' %}">
+    <style>
+        .legal-doc {
+            line-height: 1.65;
+            font-size: 0.97rem;
+        }
+        .legal-doc h1 {
+            margin-bottom: 0.75rem;
+        }
+        .legal-doc h2 {
+            font-size: 1.5rem;
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.35rem;
+            border-bottom: 2px solid #e9ecef;
+        }
+        .legal-doc h3 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .legal-doc .legal-nav {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 0.65rem 1rem;
+            margin-bottom: 1.5rem;
+            font-weight: 600;
+        }
+        .legal-doc .legal-nav a {
+            margin: 0 0.35rem;
+        }
+        .legal-doc .legal-meta {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+        .legal-doc .legal-highlight {
+            background: #f1f6fb;
+            border-left: 4px solid #337ab7;
+            padding: 0.85rem 1.1rem;
+            border-radius: 0 4px 4px 0;
+            margin: 1rem 0;
+        }
+        .legal-doc section[id],
+        .legal-doc h2[id],
+        .legal-doc h3[id] {
+            scroll-margin-top: 80px;
+        }
+        .legal-divider {
+            margin: 2.5rem 0;
+            border-top: 2px solid #dee2e6;
+        }
+    </style>
+{% endblock %}
+
+{% block meta %}
+    {% if nav_root_id %}<meta name="nav-root-id" content="{{ nav_root_id }}">{% endif %}
+    {% if page_id %}<meta name="page-id" content="{{ page_id }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row main_row">
+        {% if nav_root_id and page_id %}
+        <div class="sidebar-wrapper col-md-3 _no-padding">
+            <div id="sidebar"></div>
+        </div>
+        {% include 'home/sidebar_collapse_button.html' %}
+        {% endif %}
+        <div class="col-12 {% if nav_root_id and page_id %}col-md-9 col-xl-6 col-xlg-6{% else %}col-md-10 offset-md-1 col-xl-8 offset-xl-2{% endif %} main legal-doc">
+            <div class="legal-nav" aria-label="Language and section navigation">
+                <a href="#english">English</a> |
+                <a href="#russian">Русский</a> |
+                <a href="#refund-policy">Refund Policy</a>
+            </div>
+
+            <h1>Terms of Service &amp; Refund Policy</h1>
+            <p class="legal-meta">Last updated: December 29, 2026 &bull; Platform: <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>)</p>
+
+            <!-- ==================== ENGLISH VERSION ==================== -->
+            <section id="english" lang="en">
+                <h2>English Version</h2>
+
+                <h3>1. Operator &amp; Contact Information</h3>
+                <p>
+                    These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of the website
+                    <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>, the &ldquo;Service&rdquo;),
+                    operated by <strong>Anton Dumov (Le-Francais.online)</strong> (&ldquo;Operator&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;).
+                </p>
+                <p>
+                    For all inquiries regarding the Service, billing, access, or these Terms, please contact customer support at:
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                </p>
+
+                <h3>2. Digital Product &amp; Access</h3>
+                <p>
+                    Le-Francais.online provides automated online access to <strong>pre-recorded self-study digital content</strong>
+                    for learning the French language, including audio lessons, vocabulary flashcards, typed and handwritten lesson notes,
+                    verb conjugation trainers, and interactive exercises.
+                </p>
+                <div class="legal-highlight">
+                    <strong>Free &amp; Paid Access</strong><br>
+                    Lessons 1–6 are completely free, including all supplementary study tabs. For Lessons 7–20, the audio recordings
+                    and handwritten notes remain free to preview, while additional study materials (such as typed lesson notes,
+                    flashcards, verb drills, and interactive exercises) are progressively gated starting from Lesson 7 and unlock
+                    automatically upon purchase. Starting from Lesson 21 onward, full access to all lesson recordings and materials
+                    requires a paid digital access purchase, which is activated automatically in the user's web account after checkout.
+                    A small number of archival lessons (roughly a dozen out of 300+) remain partially open (audio recording and notes)
+                    free of charge due to lower recording quality or an incomplete original recording.
+                </div>
+                <p>
+                    Please note that Le-Francais.online is <strong>not an accredited educational program</strong> and
+                    <strong>does not include live tutoring, coaching, certification, or human-delivered educational services</strong>.
+                    All paid offerings consist strictly of digital self-study access delivered automatically to your web account.
+                </p>
+
+                <h3>3. Payments &amp; Merchant of Record (Creem)</h3>
+                <p>
+                    All purchases on Le-Francais.online are <strong>one-time payments</strong>. There are
+                    <strong>no recurring subscriptions and no automatic renewals</strong>.
+                </p>
+                <p>
+                    Our order process is conducted by our online reseller and <strong>Merchant of Record, Creem</strong>.
+                    Creem is the Merchant of Record for all paid orders placed through Le-Francais.online. Creem handles payment processing,
+                    billing, invoicing/receipts, customer tax calculation and remittance (including VAT, GST, and Sales Tax where applicable),
+                    and returns.
+                </p>
+                <ul>
+                    <li>The charge on your bank or card statement will appear under the descriptor <strong><code>CREEM</code></strong>.</li>
+                    <li>Each transaction is also subject to Creem&rsquo;s buyer terms and policies displayed during checkout.</li>
+                    <li>Le-Francais.online does not collect, process, or store your payment card details.</li>
+                </ul>
+
+                <h3 id="refund-policy">4. Refund Policy</h3>
+                <div class="legal-highlight">
+                    <p class="mb-2">
+                        <strong>14-Day Refund Window:</strong> You may request a refund within <strong>14 calendar days</strong>
+                        of the date of your purchase by emailing our support team at
+                        <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                        Please include the email address used for your order and your order/receipt reference if available.
+                    </p>
+                    <p class="mb-2">
+                        <strong>Support Response Time:</strong> We respond to all customer inquiries and refund requests within
+                        <strong>3 business days</strong>.
+                    </p>
+                    <p class="mb-0">
+                        <strong>No Subscriptions:</strong> Because all purchases are one-time payments with no recurring subscriptions
+                        or auto-renewals, no subscription cancellation is required to avoid future charges.
+                    </p>
+                </div>
+
+                <h3>5. License &amp; Acceptable Use</h3>
+                <p>
+                    Upon purchase (or free registration), we grant you a limited, <strong>personal, non-exclusive,
+                    non-transferable, and revocable license</strong> to access and use the digital materials solely for your
+                    own personal, non-commercial study.
+                </p>
+                <p>You agree <strong>not</strong> to:</p>
+                <ul>
+                    <li>Resell, sublicense, rent, redistribute, or publicly display any lesson audio, notes, flashcards, or exercises.</li>
+                    <li>Share your account credentials or login access with third parties.</li>
+                    <li>Perform bulk downloading, scraping, automated harvesting, or systematic copying of the Service&rsquo;s content.</li>
+                    <li>Bypass or attempt to bypass access controls or technical protection measures.</li>
+                </ul>
+
+                <h3>6. Disclaimer &amp; Governing Law</h3>
+                <p>
+                    The Service and all digital materials are provided on an <strong>&ldquo;as is&rdquo;</strong> and
+                    <strong>&ldquo;as available&rdquo;</strong> basis without warranties of any kind, whether express or implied,
+                    including fitness for a particular purpose or uninterrupted availability.
+                </p>
+                <p>
+                    These Terms and any dispute arising out of or relating to them or the Service shall be governed by and
+                    construed in accordance with the laws of the <strong>State of Israel</strong>, without regard to its conflict
+                    of law principles, except where mandatory consumer protection laws in your country of residence apply.
+                </p>
+            </section>
+
+            <hr class="legal-divider">
+
+            <!-- ==================== RUSSIAN VERSION ==================== -->
+            <section id="russian" lang="ru">
+                <h2>Русская версия</h2>
+
+                <h3>1. Оператор и контактная информация</h3>
+                <p>
+                    Настоящие Условия использования регулируют доступ к веб-сайту и использование платформы
+                    <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>, далее — «Сервис»),
+                    оператором которой является <strong>Anton Dumov (Le-Francais.online)</strong> (далее — «Оператор», «мы»).
+                </p>
+                <p>
+                    По всем вопросам, связанным с работой Сервиса, оплатой, доступом к материалам и настоящими Условиями,
+                    обращайтесь в единую службу поддержки:
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                </p>
+
+                <h3>2. Цифровой продукт и порядок доступа</h3>
+                <p>
+                    Le-Francais.online предоставляет автоматический онлайн-доступ к <strong>предзаписанному цифровому контенту
+                    для самостоятельного изучения французского языка</strong> (аудиоуроки, словари и карточки слов, конспекты
+                    уроков, тренажёры глаголов и интерактивные упражнения).
+                </p>
+                <div class="legal-highlight">
+                    <strong>Бесплатный и платный доступ</strong><br>
+                    <strong>Уроки 1–6:</strong> полностью бесплатный доступ ко всем материалам и дополнительным учебным вкладкам.<br>
+                    <strong>Уроки 7–20:</strong> аудиозаписи уроков и рукописные конспекты остаются бесплатными для ознакомления,
+                    тогда как дополнительные учебные материалы (печатные конспекты, карточки слов, тренажёры глаголов и
+                    интерактивные упражнения) поэтапно ограничиваются начиная с 7-го урока и открываются автоматически после оплаты.<br>
+                    <strong>С 21-го урока и далее:</strong> полный доступ ко всем аудиозаписям и материалам урока требует платной
+                    покупки цифрового доступа, который активируется автоматически в веб-аккаунте пользователя после оформления заказа.<br>
+                    <strong>Архивные исключения:</strong> в небольшом числе архивных уроков (около десятка из 300+) аудиозапись и
+                    конспект остаются частично открытыми бесплатно из-за пониженного качества звука или неполной исходной записи.
+                </div>
+                <p>
+                    Платформа Le-Francais.online <strong>не является аккредитованной образовательной программой</strong> и
+                    <strong>не включает живое репетиторство, индивидуальные занятия с преподавателем или иные услуги,
+                    оказываемые человеком</strong>. Все платные продукты представляют собой исключительно цифровой доступ для
+                    самостоятельного обучения.
+                </p>
+
+                <h3>3. Оплата и Merchant of Record (Creem)</h3>
+                <p>
+                    Все покупки на Le-Francais.online являются <strong>разовыми платежами</strong>.
+                    <strong>Рекуррентные подписки и автоматические продления отсутствуют.</strong>
+                </p>
+                <p>
+                    Приём оплаты, биллинг, выставление квитанций, а также расчёт и уплата косвенных налогов (VAT / GST / Sales Tax)
+                    осуществляет наш официальный реселлер <strong>Creem (Merchant of Record)</strong>.
+                </p>
+                <ul>
+                    <li>В банковской выписке или выписке по карте списание отображается как <strong><code>CREEM</code></strong>.</li>
+                    <li>Каждая транзакция также регулируется покупательскими условиями Creem, отображаемыми при оформлении заказа.</li>
+                    <li>Le-Francais.online не собирает и не хранит реквизиты вашей банковской карты.</li>
+                </ul>
+
+                <h3 id="refund-policy-ru">4. Политика возвратов (Refund Policy)</h3>
+                <div class="legal-highlight">
+                    <p class="mb-2">
+                        <strong>Срок запроса возврата — 14 дней:</strong> вы можете запросить возврат средств в течение
+                        <strong>14 календарных дней</strong> с момента оплаты, отправив письмо в службу поддержки на адрес
+                        <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                        Пожалуйста, укажите email, использованный при покупке, и номер заказа/квитанции (если он есть).
+                    </p>
+                    <p class="mb-2">
+                        <strong>Срок ответа поддержки:</strong> мы отвечаем на все обращения клиентов и запросы о возврате
+                        в течение <strong>3 рабочих дней</strong>.
+                    </p>
+                    <p class="mb-0">
+                        <strong>Отсутствие подписок:</strong> поскольку все покупки являются разовыми платежами без автопродлений,
+                        отмена рекуррентных списаний не требуется.
+                    </p>
+                </div>
+
+                <h3>5. Лицензия и допустимое использование</h3>
+                <p>
+                    После оплаты (или бесплатной регистрации) вы получаете ограниченную, <strong>личную, неисключительную,
+                    непередаваемую и отзывную лицензию</strong> на доступ к цифровым материалам исключительно для личного
+                    некоммерческого обучения.
+                </p>
+                <p>Запрещается:</p>
+                <ul>
+                    <li>Перепродавать, сублицензировать, распространять или публиковать аудиозаписи, конспекты, карточки слов и упражнения.</li>
+                    <li>Передавать свой логин, пароль или доступ к аккаунту третьим лицам.</li>
+                    <li>Осуществлять массовое скачивание, автоматизированный сбор (парсинг) или систематическое копирование контента Сервиса.</li>
+                    <li>Обходить или пытаться обходить технические средства ограничения доступа.</li>
+                </ul>
+
+                <h3>6. Отказ от гарантий и применимое право</h3>
+                <p>
+                    Сервис и все цифровые материалы предоставляются по принципу <strong>«как есть» («as is»)</strong> и
+                    <strong>«по мере доступности»</strong>, без каких-либо прямых или подразумеваемых гарантий, включая
+                    гарантии пригодности для конкретной цели или бесперебойной работы.
+                </p>
+                <p>
+                    Настоящие Условия и любые споры, вытекающие из них или из использования Сервиса, регулируются
+                    законодательством <strong>Государства Израиль (State of Israel)</strong> без учёта коллизионных норм,
+                    за исключением случаев, когда применяются обязательные нормы защиты прав потребителей страны вашего проживания.
+                </p>
+            </section>
+        </div>
+        <div class="d-none d-xl-flex col-xl-3 sidebar-right">
+            <div class="sidebar-last-topics block">
+                <h6>Последние обновления на&nbsp;форуме</h6>
+                {% last_topics 10 %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

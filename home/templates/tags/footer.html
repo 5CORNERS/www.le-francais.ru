@@ -17,9 +17,14 @@
                         <a href="/qui-est-la">Кто&nbsp;здесь?!&nbsp;&#169;</a>
                     </li>
                     <li>
-                        <a href="/terms_of_use">Условия&nbsp;использования</a></li>
+                        <a href="/terms_of_use/">{% if request.is_online_domain %}Terms&nbsp;of&nbsp;Use{% else %}Условия&nbsp;использования{% endif %}</a>
+                    </li>
                     <li>
+                        {% if request.is_online_domain %}
+                        <a href="/privacy_policy/">Privacy&nbsp;Policy</a>
+                        {% else %}
                         <a href="/marketing/entry-point/">Рекламодателям</a>
+                        {% endif %}
                     </li>
                     <li>
                         <a href="//vk.com/le_francais_ru" class="btn btn-social-icon btn-sm btn-vk"
@@ -55,6 +60,11 @@
                             <i class="fab fa-youtube"></i>
                         </a>
                     </li>
+                    {% if request.is_online_domain %}
+                    <li>
+                        <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>
+                    </li>
+                    {% endif %}
                 </ul>
             </div>
         </div>

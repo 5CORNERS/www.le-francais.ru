@@ -142,10 +142,25 @@
 				<!-- Lessons / Coffee balance card -->
 				<div class="profile-card">
 					<div class="profile-card-header">
-						<span><i class="fa fa-coffee text-primary mr-1"></i> Баланс уроков</span>
+						<span>{% if request.is_online_domain %}<i class="fa fa-unlock-alt text-primary mr-1"></i> Доступ к урокам{% else %}<i class="fa fa-coffee text-primary mr-1"></i> Баланс уроков{% endif %}</span>
 					</div>
 					<div class="profile-card-body">
-						{% if user.saw_message %}
+						{% if request.is_online_domain %}
+							{% message user.cup_amount 'активация' 'активации' 'активаций' as message %}
+							<p class="mb-2">
+								{% if user.has_coffee %}
+									У вас доступно: {{ message }}.
+								{% elif user.cups_amount < 0 and user.cup_credit == 0 %}
+									У вас доступно: {{ message }}. Кредитный лимит исчерпан.
+								{% else %}
+									Нет активных доступов к урокам.
+								{% endif %}
+							</p>
+							<button class="btn btn-outline-primary btn-sm btn-block"
+							        onclick="location.href='{% url 'payments:payments' %}?next={{ request.path }}&success_modal=success-payment-modal&fail_modal=fail-payment-modal'">
+								Купить доступ к урокам
+							</button>
+						{% elif user.saw_message %}
 							{% message user.cup_amount 'активация' 'активации' 'активаций' as message %}
 							<p class="mb-2">
 								{% if user.has_coffee %}
@@ -177,6 +192,26 @@
 						{% endif %}
 					</div>
 				</div>
+
+				{% if request.is_online_domain %}
+				<!-- Support & Legal info card -->
+				<div class="profile-card">
+					<div class="profile-card-header">
+						<span><i class="fa fa-life-ring text-primary mr-1"></i> Support / Поддержка</span>
+					</div>
+					<div class="profile-card-body small">
+						<p class="mb-2">
+							Questions, billing, or refund requests:<br>
+							<span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>
+						</p>
+						<div class="text-muted">
+							<a href="/terms_of_use/">Terms of Use</a> &bull;
+							<a href="/privacy_policy/">Privacy Policy</a> &bull;
+							<a href="/terms_of_use/#refund-policy">Refund Policy</a>
+						</div>
+					</div>
+				</div>
+				{% endif %}
 			</div>
 
 			<!-- Right column: Settings form -->

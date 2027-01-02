@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% load static forum_tags %}
+
+{% block body_class %}template-legal template-privacy-policy{% endblock %}
+{% block title %}Privacy Policy — Le-Francais.online{% endblock %}
+{% block description %}Privacy Policy explaining how Le-Francais.online collects, uses, and protects personal data.{% endblock %}
+
+{% block extra_js %}
+    <script type="text/javascript" src="{% static 'components/js/bootstrap-treeview.min.js' %}"></script>
+{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'components/css/bootstrap-treeview.css' %}">
+    <style>
+        .legal-doc {
+            line-height: 1.65;
+            font-size: 0.97rem;
+        }
+        .legal-doc h1 {
+            margin-bottom: 0.75rem;
+        }
+        .legal-doc h2 {
+            font-size: 1.5rem;
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.35rem;
+            border-bottom: 2px solid #e9ecef;
+        }
+        .legal-doc h3 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .legal-doc .legal-nav {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 0.65rem 1rem;
+            margin-bottom: 1.5rem;
+            font-weight: 600;
+        }
+        .legal-doc .legal-nav a {
+            margin: 0 0.35rem;
+        }
+        .legal-doc .legal-meta {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+        .legal-doc .legal-highlight {
+            background: #f1f6fb;
+            border-left: 4px solid #337ab7;
+            padding: 0.85rem 1.1rem;
+            border-radius: 0 4px 4px 0;
+            margin: 1rem 0;
+        }
+        .legal-doc section[id],
+        .legal-doc h2[id],
+        .legal-doc h3[id] {
+            scroll-margin-top: 80px;
+        }
+        .legal-divider {
+            margin: 2.5rem 0;
+            border-top: 2px solid #dee2e6;
+        }
+    </style>
+{% endblock %}
+
+{% block meta %}
+    {% if nav_root_id %}<meta name="nav-root-id" content="{{ nav_root_id }}">{% endif %}
+    {% if page_id %}<meta name="page-id" content="{{ page_id }}">{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row main_row">
+        {% if nav_root_id and page_id %}
+        <div class="sidebar-wrapper col-md-3 _no-padding">
+            <div id="sidebar"></div>
+        </div>
+        {% include 'home/sidebar_collapse_button.html' %}
+        {% endif %}
+        <div class="col-12 {% if nav_root_id and page_id %}col-md-9 col-xl-6 col-xlg-6{% else %}col-md-10 offset-md-1 col-xl-8 offset-xl-2{% endif %} main legal-doc">
+            <div class="legal-nav" aria-label="Language navigation">
+                <a href="#english">English</a> |
+                <a href="#russian">Русский</a> |
+                <a href="/terms_of_use/#refund-policy">Refund Policy</a>
+            </div>
+
+            <h1>Privacy Policy</h1>
+            <p class="legal-meta">Last updated: December 29, 2026 &bull; Website: <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>)</p>
+
+            <!-- ==================== ENGLISH VERSION ==================== -->
+            <section id="english" lang="en">
+                <h2>English Version</h2>
+
+                <h3>1. Data Controller &amp; Contact</h3>
+                <p>
+                    This Privacy Policy describes how <strong>Anton Dumov (Le-Francais.online)</strong>, operator of
+                    <code>https://www.le-francais.online</code> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;the Service&rdquo;),
+                    collects, uses, stores, and protects your personal data.
+                </p>
+                <p>
+                    For all inquiries regarding personal data, privacy rights, or this Privacy Policy, please contact:
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                </p>
+
+                <h3>2. Data We Collect</h3>
+                <p>Depending on how you interact with the Service, we may collect and process the following categories of data:</p>
+                <ul>
+                    <li><strong>Account information:</strong> Email address provided during registration or sign-in (including via Google OAuth).</li>
+                    <li><strong>Profile &amp; community data:</strong> Display name / nickname and optional profile settings used on the website and forum.</li>
+                    <li><strong>Learning &amp; purchase records:</strong> Lesson progress, saved vocabulary/verbs, and history of purchased digital lessons or access packages.</li>
+                    <li><strong>Technical &amp; usage data:</strong> IP address, browser type, device information, server/technical logs, and cookies used for session management, security, and preferences.</li>
+                </ul>
+
+                <h3>3. Payment Processing (Creem)</h3>
+                <div class="legal-highlight">
+                    <strong>No Card Data Stored:</strong> Le-Francais.online <strong>does not collect, process, or store your
+                    credit or debit card details</strong>. All paid transactions are processed securely by our Merchant of Record,
+                    <strong>Creem</strong>.
+                </div>
+                <p>
+                    When you initiate a paid purchase, we share only the necessary transaction metadata with Creem — such as your
+                    account email address and internal account/order identifier — strictly to complete payment processing,
+                    indirect tax compliance (VAT / GST / Sales Tax), receipt delivery, and automatic activation of digital access
+                    in your account.
+                </p>
+
+                <h3>4. Third-Party Services &amp; Cookies</h3>
+                <p>To operate and maintain the Service, we rely on the following categories of third-party service providers:</p>
+                <ul>
+                    <li><strong>Cloud hosting &amp; databases:</strong> Infrastructure providers that host the website, databases, and static/media files.</li>
+                    <li><strong>Authentication (Google OAuth):</strong> Allows optional sign-in using your Google account.</li>
+                    <li><strong>Advertising networks (Google AdSense):</strong> Used to display advertisements on free pages of the site (advertising cookies may be set according to your browser settings and regional consent preferences).</li>
+                    <li><strong>Transactional email delivery:</strong> Used to send account verification, password reset, forum notification, and access/support emails.</li>
+                </ul>
+                <p>
+                    <strong>Managing Cookies:</strong> You can control, restrict, or delete cookies at any time through your browser
+                    settings. Disabling strictly necessary cookies (such as session cookies) may prevent you from signing in or
+                    accessing purchased materials.
+                </p>
+
+                <h3>5. Data Retention &amp; User Rights (GDPR / International Standard)</h3>
+                <p>
+                    We retain personal data only for as long as necessary to maintain your account, provide access to purchased
+                    digital content, comply with legal and accounting obligations, and resolve disputes.
+                </p>
+                <p>
+                    In accordance with GDPR and international privacy standards, you have the right to:
+                </p>
+                <ul>
+                    <li>Request access to and a copy of the personal data we hold about you.</li>
+                    <li>Request correction of inaccurate or incomplete personal data.</li>
+                    <li>Request deletion (&ldquo;right to be forgotten&rdquo;) of your account and associated personal data.</li>
+                    <li>Object to or request restriction of certain processing activities where applicable.</li>
+                </ul>
+                <p>
+                    To exercise any of these rights, email
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                    We respond to all privacy requests within <strong>3 business days</strong>.
+                </p>
+            </section>
+
+            <hr class="legal-divider">
+
+            <!-- ==================== RUSSIAN VERSION ==================== -->
+            <section id="russian" lang="ru">
+                <h2>Русская версия</h2>
+
+                <h3>1. Оператор персональных данных и контакты</h3>
+                <p>
+                    Настоящая Политика конфиденциальности описывает, как <strong>Anton Dumov (Le-Francais.online)</strong>,
+                    оператор сайта <code>https://www.le-francais.online</code> (далее — «Сервис», «мы»), собирает, использует,
+                    хранит и защищает ваши персональные данные.
+                </p>
+                <p>
+                    По всем вопросам, связанным с обработкой персональных данных и защитой конфиденциальности, обращайтесь по адресу:
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                </p>
+
+                <h3>2. Какие данные мы собираем</h3>
+                <p>В зависимости от того, как вы используете Сервис, мы можем обрабатывать следующие категории данных:</p>
+                <ul>
+                    <li><strong>Данные учётной записи:</strong> адрес электронной почты (email), указанный при регистрации или входе (включая вход через Google OAuth).</li>
+                    <li><strong>Данные профиля и форума:</strong> имя или никнейм, а также необязательные настройки профиля для отображения на сайте и форуме.</li>
+                    <li><strong>Данные об обучении и покупках:</strong> прогресс прохождения уроков, сохранённые слова/глаголы и история купленных уроков/пакетов цифрового доступа.</li>
+                    <li><strong>Технические данные:</strong> IP-адрес, тип браузера, информация об устройстве, технические логи сервера и файлы cookies, необходимые для авторизации, безопасности и сохранения пользовательских настроек.</li>
+                </ul>
+
+                <h3>3. Обработка платежей (Creem)</h3>
+                <div class="legal-highlight">
+                    <strong>Мы не храним данные банковских карт:</strong> сайт Le-Francais.online <strong>не собирает,
+                    не обрабатывает и не хранит реквизиты банковских карт</strong>. Все платные заказы обрабатываются нашим
+                    Merchant of Record — компанией <strong>Creem</strong>.
+                </div>
+                <p>
+                    При оформлении покупки в Creem передаются только минимально необходимые данные — email покупателя и внутренний
+                    идентификатор аккаунта/заказа — исключительно для проведения платежа, налогового учёта (VAT / GST / Sales Tax),
+                    отправки квитанции и автоматической активации доступа в вашем аккаунте.
+                </p>
+
+                <h3>4. Сторонние сервисы и файлы cookies</h3>
+                <p>Для работы Сервиса используются следующие категории сторонних поставщиков услуг:</p>
+                <ul>
+                    <li><strong>Облачный хостинг и базы данных:</strong> инфраструктурные провайдеры для размещения сайта, баз данных и статических/медиафайлов.</li>
+                    <li><strong>Авторизация (Google OAuth):</strong> для удобного входа через учётную запись Google.</li>
+                    <li><strong>Рекламные сети (Google AdSense):</strong> для показа рекламы на бесплатных страницах сайта.</li>
+                    <li><strong>Отправка транзакционных писем:</strong> для доставки писем с подтверждением email, сбросом пароля, уведомлениями форума и ответами поддержки.</li>
+                </ul>
+                <p>
+                    <strong>Управление cookies:</strong> вы можете ограничить, заблокировать или удалить файлы cookies в настройках
+                    вашего браузера. Отключение обязательных cookies (например, сессионных) может сделать невозможным вход в аккаунт
+                    и доступ к приобретённым материалам.
+                </p>
+
+                <h3>5. Сроки хранения данных и права пользователей (GDPR / международный стандарт)</h3>
+                <p>
+                    Мы храним персональные данные только в течение срока, необходимого для поддержания работы вашего аккаунта,
+                    предоставления доступа к приобретённому цифровому контенту, выполнения требований законодательства и урегулирования споров.
+                </p>
+                <p>В соответствии с GDPR и международными стандартами защиты данных вы имеете право:</p>
+                <ul>
+                    <li>Запросить копию ваших персональных данных, которые мы храним.</li>
+                    <li>Запросить исправление неточных или неполных данных.</li>
+                    <li>Запросить полное удаление вашего аккаунта и связанных с ним персональных данных.</li>
+                    <li>Ограничить обработку данных или возразить против неё в предусмотренных законом случаях.</li>
+                </ul>
+                <p>
+                    Для реализации любого из этих прав напишите на
+                    <span class="js-obf-email" data-u="support" data-d="le-francais.online">support [at] le-francais.online</span>.
+                    Мы отвечаем на запросы в течение <strong>3 рабочих дней</strong>.
+                </p>
+            </section>
+        </div>
+        <div class="d-none d-xl-flex col-xl-3 sidebar-right">
+            <div class="sidebar-last-topics block">
+                <h6>Последние обновления на&nbsp;форуме</h6>
+                {% last_topics 10 %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

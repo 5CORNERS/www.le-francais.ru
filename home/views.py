@@ -131,6 +131,34 @@ def authorized(request):
 MAX_PG_INT32 = 2147483647
 
 
+def _inject_legal_nav_links(nodes):
+    if not isinstance(nodes, list):
+        return nodes
+    result = []
+    has_privacy = False
+    has_refund = False
+    for node in nodes:
+        href = node.get('href', '') if isinstance(node, dict) else ''
+        if '/privacy_policy' in href:
+            has_privacy = True
+        if '/terms_of_use/#refund-policy' in href or '/refund_policy' in href:
+            has_refund = True
+    for node in nodes:
+        if isinstance(node, dict) and 'nodes' in node:
+            node = dict(node)
+            node['nodes'] = _inject_legal_nav_links(node['nodes'])
+        result.append(node)
+        href = node.get('href', '') if isinstance(node, dict) else ''
+        if href.rstrip('/') == '/terms_of_use':
+            if not has_privacy:
+                result.append({'text': 'Privacy Policy', 'href': '/privacy_policy/'})
+                has_privacy = True
+            if not has_refund:
+                result.append({'text': 'Refund Policy', 'href': '/terms_of_use/#refund-policy'})
+                has_refund = True
+    return result
+
+
 @require_safe
 def get_nav_data(request):
     raw_root_id = request.GET.get('rootId')
@@ -167,7 +195,10 @@ def get_nav_data(request):
             current_page=page
         )
         page_tree.save()
-    return HttpResponse(content=json.dumps(page_tree.tree))
+    tree = page_tree.tree
+    if getattr(request, 'is_online_domain', False):
+        tree = _inject_legal_nav_links(tree)
+    return HttpResponse(content=json.dumps(tree))
 
 
 @csrf_exempt
@@ -908,3 +939,32 @@ def lesson_transcript_prototype(request, lesson_number):
         "audio_url": audio_url, "html": html,
         "start_ends_map": start_ends_map, "errors":errors
     })
+
+
+def _get_legal_nav_context():
+    terms_page = Page.objects.filter(slug='terms_of_use', live=True).first()
+    if terms_page:
+        specific = terms_page.specific
+        nav_root = specific.get_nav_root() if hasattr(specific, 'get_nav_root') else terms_page.get_parent()
+        return {
+            'nav_root_id': nav_root.id if nav_root else None,
+            'page_id': terms_page.id,
+        }
+    return {'nav_root_id': None, 'page_id': None}
+
+
+def terms_of_use_view(request):
+    if not getattr(request, 'is_online_domain', True):
+        from wagtail.core.views import serve as wagtail_serve
+        return wagtail_serve(request, 'terms_of_use/')
+    context = _get_legal_nav_context()
+    return render(request, 'home/legal/terms_of_use.html', context)
+
+
+def privacy_policy_view(request):
+    context = _get_legal_nav_context()
+    return render(request, 'home/legal/privacy_policy.html', context)
+
+
+def refund_policy_redirect(request):
+    return HttpResponseRedirect('/terms_of_use/#refund-policy')
