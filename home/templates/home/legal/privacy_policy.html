@@ -3,7 +3,7 @@
 
 {% block body_class %}template-legal template-privacy-policy{% endblock %}
 {% block title %}Privacy Policy — Le-Francais.online{% endblock %}
-{% block description %}Privacy Policy explaining how Le-Francais.online collects, uses, and protects personal data.{% endblock %}
+{% block description %}Privacy Policy explaining how Le-Francais.online collects, uses, and protects personal data (payments processed via Whop).{% endblock %}
 
 {% block extra_js %}
     <script type="text/javascript" src="{% static 'components/js/bootstrap-treeview.min.js' %}"></script>
@@ -89,7 +89,7 @@
             </div>
 
             <h1>Privacy Policy</h1>
-            <p class="legal-meta">Last updated: December 29, 2026 &bull; Website: <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>)</p>
+            <p class="legal-meta">Last updated: January 2, 2027 &bull; Website: <strong>Le-Francais.online</strong> (<code>https://www.le-francais.online</code>)</p>
 
             <!-- ==================== ENGLISH VERSION ==================== -->
             <section id="english" lang="en">
@@ -111,29 +111,30 @@
                 <ul>
                     <li><strong>Account information:</strong> Email address provided during registration or sign-in (including via Google OAuth).</li>
                     <li><strong>Profile &amp; community data:</strong> Display name / nickname and optional profile settings used on the website and forum.</li>
-                    <li><strong>Learning &amp; purchase records:</strong> Lesson progress, saved vocabulary/verbs, and history of purchased digital lessons or access packages.</li>
+                    <li><strong>Learning &amp; purchase records:</strong> Lesson progress, saved vocabulary/verbs, history of purchased digital lessons or packages, and optional <strong>Ad-free Access</strong> subscription status.</li>
                     <li><strong>Technical &amp; usage data:</strong> IP address, browser type, device information, server/technical logs, and cookies used for session management, security, and preferences.</li>
                 </ul>
 
-                <h3>3. Payment Processing (Creem)</h3>
+                <h3>3. Payment Processing (Whop)</h3>
                 <div class="legal-highlight">
                     <strong>No Card Data Stored:</strong> Le-Francais.online <strong>does not collect, process, or store your
-                    credit or debit card details</strong>. All paid transactions are processed securely by our Merchant of Record,
-                    <strong>Creem</strong>.
+                    credit or debit card details</strong>. All paid transactions and optional monthly <strong>Ad-free Access</strong>
+                    subscriptions are processed securely through <strong>Whop</strong> (<code>whop.com</code>).
                 </div>
                 <p>
-                    When you initiate a paid purchase, we share only the necessary transaction metadata with Creem — such as your
-                    account email address and internal account/order identifier — strictly to complete payment processing,
-                    indirect tax compliance (VAT / GST / Sales Tax), receipt delivery, and automatic activation of digital access
-                    in your account.
+                    When you initiate a purchase or subscription, only the necessary transaction metadata is shared with Whop —
+                    such as your account email address, internal account/order identifier, and Ad-free Access subscription status —
+                    strictly to complete payment processing, applicable indirect tax compliance (VAT / GST / Sales Tax), receipt
+                    delivery, and automatic activation or management of access in your account.
                 </p>
 
                 <h3>4. Third-Party Services &amp; Cookies</h3>
                 <p>To operate and maintain the Service, we rely on the following categories of third-party service providers:</p>
                 <ul>
                     <li><strong>Cloud hosting &amp; databases:</strong> Infrastructure providers that host the website, databases, and static/media files.</li>
+                    <li><strong>Payment platform (Whop):</strong> Processes one-time digital lesson purchases and optional monthly Ad-free Access subscriptions.</li>
                     <li><strong>Authentication (Google OAuth):</strong> Allows optional sign-in using your Google account.</li>
-                    <li><strong>Advertising networks (Google AdSense):</strong> Used to display advertisements on free pages of the site (advertising cookies may be set according to your browser settings and regional consent preferences).</li>
+                    <li><strong>Advertising networks (Google AdSense):</strong> Used to display advertisements on free pages for users without active Ad-free Access (advertising cookies may be set according to your browser settings and regional consent preferences).</li>
                     <li><strong>Transactional email delivery:</strong> Used to send account verification, password reset, forum notification, and access/support emails.</li>
                 </ul>
                 <p>
@@ -145,7 +146,7 @@
                 <h3>5. Data Retention &amp; User Rights (GDPR / International Standard)</h3>
                 <p>
                     We retain personal data only for as long as necessary to maintain your account, provide access to purchased
-                    digital content, comply with legal and accounting obligations, and resolve disputes.
+                    digital content or active Ad-free Access, comply with legal and accounting obligations, and resolve disputes.
                 </p>
                 <p>
                     In accordance with GDPR and international privacy standards, you have the right to:
@@ -168,6 +169,7 @@
             <!-- ==================== RUSSIAN VERSION ==================== -->
             <section id="russian" lang="ru">
                 <h2>Русская версия</h2>
+                <p class="legal-meta">Дата обновления: 2 января 2027 г.</p>
 
                 <h3>1. Оператор персональных данных и контакты</h3>
                 <p>
@@ -185,28 +187,30 @@
                 <ul>
                     <li><strong>Данные учётной записи:</strong> адрес электронной почты (email), указанный при регистрации или входе (включая вход через Google OAuth).</li>
                     <li><strong>Данные профиля и форума:</strong> имя или никнейм, а также необязательные настройки профиля для отображения на сайте и форуме.</li>
-                    <li><strong>Данные об обучении и покупках:</strong> прогресс прохождения уроков, сохранённые слова/глаголы и история купленных уроков/пакетов цифрового доступа.</li>
+                    <li><strong>Данные об обучении и покупках:</strong> прогресс прохождения уроков, сохранённые слова/глаголы, история купленных уроков/пакетов цифрового доступа и статус опциональной подписки <strong>Ad-free Access</strong>.</li>
                     <li><strong>Технические данные:</strong> IP-адрес, тип браузера, информация об устройстве, технические логи сервера и файлы cookies, необходимые для авторизации, безопасности и сохранения пользовательских настроек.</li>
                 </ul>
 
-                <h3>3. Обработка платежей (Creem)</h3>
+                <h3>3. Обработка платежей (Whop)</h3>
                 <div class="legal-highlight">
                     <strong>Мы не храним данные банковских карт:</strong> сайт Le-Francais.online <strong>не собирает,
-                    не обрабатывает и не хранит реквизиты банковских карт</strong>. Все платные заказы обрабатываются нашим
-                    Merchant of Record — компанией <strong>Creem</strong>.
+                    не обрабатывает и не хранит реквизиты банковских карт</strong>. Все платные заказы и опциональная ежемесячная
+                    подписка <strong>Ad-free Access</strong> обрабатываются через платформу <strong>Whop</strong> (<code>whop.com</code>).
                 </div>
                 <p>
-                    При оформлении покупки в Creem передаются только минимально необходимые данные — email покупателя и внутренний
-                    идентификатор аккаунта/заказа — исключительно для проведения платежа, налогового учёта (VAT / GST / Sales Tax),
-                    отправки квитанции и автоматической активации доступа в вашем аккаунте.
+                    При оформлении покупки или подписки в Whop передаются только минимально необходимые данные — email покупателя,
+                    внутренний идентификатор аккаунта/заказа и статус подписки Ad-free Access — исключительно для проведения платежа,
+                    налогового учёта (VAT / GST / Sales Tax), отправки квитанции и автоматической активации или управления доступом
+                    в вашем аккаунте.
                 </p>
 
                 <h3>4. Сторонние сервисы и файлы cookies</h3>
                 <p>Для работы Сервиса используются следующие категории сторонних поставщиков услуг:</p>
                 <ul>
                     <li><strong>Облачный хостинг и базы данных:</strong> инфраструктурные провайдеры для размещения сайта, баз данных и статических/медиафайлов.</li>
+                    <li><strong>Платёжная платформа (Whop):</strong> обработка разовых покупок цифровых уроков и опциональной ежемесячной подписки Ad-free Access.</li>
                     <li><strong>Авторизация (Google OAuth):</strong> для удобного входа через учётную запись Google.</li>
-                    <li><strong>Рекламные сети (Google AdSense):</strong> для показа рекламы на бесплатных страницах сайта.</li>
+                    <li><strong>Рекламные сети (Google AdSense):</strong> для показа рекламы на бесплатных страницах сайта пользователям без активной услуги Ad-free Access.</li>
                     <li><strong>Отправка транзакционных писем:</strong> для доставки писем с подтверждением email, сбросом пароля, уведомлениями форума и ответами поддержки.</li>
                 </ul>
                 <p>
@@ -218,7 +222,8 @@
                 <h3>5. Сроки хранения данных и права пользователей (GDPR / международный стандарт)</h3>
                 <p>
                     Мы храним персональные данные только в течение срока, необходимого для поддержания работы вашего аккаунта,
-                    предоставления доступа к приобретённому цифровому контенту, выполнения требований законодательства и урегулирования споров.
+                    предоставления доступа к приобретённому цифровому контенту или активной услуге Ad-free Access, выполнения
+                    требований законодательства и урегулирования споров.
                 </p>
                 <p>В соответствии с GDPR и международными стандартами защиты данных вы имеете право:</p>
                 <ul>
